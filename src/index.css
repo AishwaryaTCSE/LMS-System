@@ -1,0 +1,41 @@
+@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Global font sizes */
+:root {
+  --font-size-xs: 0.75rem; /* 12px */
+  --font-size-sm: 0.875rem; /* 14px */
+  --font-size-base: 1rem; /* 16px */
+  --font-size-lg: 1.125rem; /* 18px */
+  --font-size-xl: 1.25rem; /* 20px */
+  --font-size-2xl: 1.5rem; /* 24px */
+  --font-size-3xl: 1.875rem; /* 30px */
+  --font-size-4xl: 2.25rem; /* 36px */
+  --font-size-5xl: 3rem; /* 48px */
+}
+
+/* Glassmorphism Card */
+.glass-card {
+  @apply bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl shadow-lg p-6 transition duration-300 hover:scale-105;
+}
+
+/* Buttons */
+.btn-primary {
+  @apply bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white font-semibold px-4 py-2 rounded-lg shadow hover:opacity-90 transition;
+}
+
+.btn-secondary {
+  @apply bg-gradient-to-r from-green-400 to-blue-500 text-white font-semibold px-4 py-2 rounded-lg shadow hover:opacity-90 transition;
+}
+
+/* Inputs */
+.input-glass {
+  @apply w-full p-3 rounded-lg bg-white/20 text-white placeholder-white border border-white/20 backdrop-blur-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 transition;
+}
+
+/* Body Gradient Background */
+body {
+  @apply bg-gradient-to-tr from-gray-900 via-purple-900 to-indigo-900 text-white min-h-screen;
+}
