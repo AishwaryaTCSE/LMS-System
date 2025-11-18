@@ -2,8 +2,10 @@
 import axios from 'axios';
 
 // Create Axios instance
+// Ensure baseURL always ends with /api/v1
+const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 const instance = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1',
+  baseURL: baseURL.endsWith('/api/v1') ? baseURL : `${baseURL}/api/v1`,
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',
@@ -23,9 +25,15 @@ const publicEndpoints = [
   '/auth/reset-password'
 ];
 
-// Request interceptor to attach token
+// Request interceptor to attach token and log requests
 instance.interceptors.request.use(
   (config) => {
+    // Log the full request URL and method for debugging
+    console.log(`[Axios] ${config.method?.toUpperCase()}: ${config.baseURL}${config.url}`, {
+      params: config.params,
+      data: config.data
+    });
+    
     // Skip token check for public endpoints
     if (publicEndpoints.some(endpoint => config.url.endsWith(endpoint))) {
       return config;

@@ -1,9 +1,32 @@
+const os = require('os');
+const fs = require('fs');
 const User = require('../models/user.model');
 const Course = require('../models/course.model');
 const Assignment = require('../models/assignment.model');
+const Payment = require('../models/payment.model');
 const Submission = require('../models/submission.model');
 const Quiz = require('../models/quiz.model');
+const Payment = require('../models/payment.model');
 const { success, error } = require('../utils/response');
+
+// Helper function to get disk usage
+const getDiskUsage = () => {
+  try {
+    const stats = fs.statfsSync('/');
+    const total = stats.blocks * stats.bsize;
+    const available = stats.bfree * stats.bsize;
+    const used = total - available;
+    return {
+      total: (total / (1024 * 1024 * 1024)).toFixed(2) + ' GB',
+      used: (used / (1024 * 1024 * 1024)).toFixed(2) + ' GB',
+      available: (available / (1024 * 1024 * 1024)).toFixed(2) + ' GB',
+      percentage: Math.round((used / total) * 100)
+    };
+  } catch (err) {
+    console.error('Error getting disk usage:', err);
+    return { error: 'Unable to get disk usage' };
+  }
+};
 
 // Student Dashboard Stats
 exports.getStudentDashboard = async (req, res, next) => {
@@ -134,42 +157,201 @@ exports.getStudentDashboard = async (req, res, next) => {
   }
 };
 
+// Cache duration in milliseconds (5 minutes)
+const CACHE_DURATION = 5 * 60 * 1000;
+let dashboardCache = {
+  data: null,
+  timestamp: 0
+};
+
+// Helper function to get cached data or fetch fresh data
+const getCachedData = async (fetchFreshData) => {
+  const now = Date.now();
+  if (!dashboardCache.data || (now - dashboardCache.timestamp) > CACHE_DURATION) {
+    dashboardCache = {
+      data: await fetchFreshData(),
+      timestamp: now
+    };
+  }
+  return dashboardCache.data;
+};
+
 // Admin Dashboard Stats
 exports.getAdminDashboard = async (req, res, next) => {
   try {
     if (req.user.role !== 'admin') {
-      return res.status(403).json({ success: false, message: 'Access denied' });
+      return res.status(403).json({ 
+        success: false, 
+        message: 'Access denied: Admin privileges required' 
+      });
     }
-    
-    // Get total students
-    const totalStudents = await User.countDocuments({ role: 'student' });
-    
-    // Get active instructors
-    const activeInstructors = await User.countDocuments({ 
-      role: { $in: ['teacher', 'instructor'] },
-      isActive: true 
-    });
-    
-    // Get total courses
-    const totalCourses = await Course.countDocuments();
-    
-    // Get active courses (courses with at least one student)
-    const activeCourses = await Course.countDocuments({ 
-      students: { $exists: true, $ne: [] } 
-    });
-    
-    // Calculate revenue (mock - would need payment model)
-    const totalRevenue = 0; // Placeholder
-    
-    // Get system health (mock - would need system monitoring)
-    const systemHealth = {
-      cpu: Math.floor(Math.random() * 30) + 40,
-      memory: Math.floor(Math.random() * 30) + 40,
-      storage: Math.floor(Math.random() * 20) + 30,
-      uptime: '99.98%',
-      activeSessions: await User.countDocuments({ lastLogin: { $gte: new Date(Date.now() - 3600000) } }),
-      responseTime: '120ms'
+
+    const fetchData = async () => {
+      try {
+        // Execute all database queries in parallel
+        const [
+          totalStudents, 
+          activeInstructors, 
+          totalCourses, 
+          revenueResult,
+          recentUsers
+        ] = await Promise.all([
+          // Total students
+          User.countDocuments({ role: 'student' }),
+          
+          // Active instructors
+          User.countDocuments({ 
+            role: 'instructor',
+            isActive: true,
+            status: 'active'
+          }),
+          
+          // Total courses (only published courses)
+          Course.countDocuments({ status: 'published' }),
+          
+          // Total revenue (optimized aggregation)
+          Payment.aggregate([
+            {
+              $match: { 
+                status: 'completed',
+                createdAt: { $gte: new Date(new Date().setFullYear(new Date().getFullYear() - 1)) }
+              }
+            },
+            {
+              $group: {
+                _id: null,
+                total: { $sum: '$amount' },
+                count: { $sum: 1 }
+              }
+            }
+          ]),
+          
+          // Recent users with projection for better performance
+          User.find()
+            .select('firstName lastName email role avatar isActive createdAt')
+            .sort({ createdAt: -1 })
+            .limit(5)
+            .lean()
+        ]);
+
+        // Get system stats
+        const diskUsage = getDiskUsage();
+        const systemHealth = {
+          cpu: {
+            current: (os.loadavg()[0] * 100).toFixed(2) + '%',
+            loadAvg: os.loadavg().map(load => (load * 100).toFixed(2) + '%')
+          },
+          memory: {
+            total: (os.totalmem() / (1024 * 1024 * 1024)).toFixed(2) + ' GB',
+            free: (os.freemem() / (1024 * 1024 * 1024)).toFixed(2) + ' GB',
+            used: ((os.totalmem() - os.freemem()) / (1024 * 1024 * 1024)).toFixed(2) + ' GB',
+            usage: Math.round(((os.totalmem() - os.freemem()) / os.totalmem()) * 100)
+          },
+          storage: diskUsage.error ? { error: diskUsage.error } : {
+            total: diskUsage.total,
+            used: diskUsage.used,
+            available: diskUsage.available,
+            usage: diskUsage.percentage
+          },
+          uptime: formatUptime(os.uptime()),
+          activeSessions: await User.countDocuments({ 
+            lastActive: { $gte: new Date(Date.now() - 15 * 60 * 1000) } // 15 minutes
+          })
+        };
+
+        // Get user growth data (last 6 months)
+        const userGrowth = [];
+        for (let i = 5; i >= 0; i--) {
+          const monthStart = new Date();
+          monthStart.setMonth(monthStart.getMonth() - i);
+          monthStart.setDate(1);
+          const monthEnd = new Date(monthStart);
+          monthEnd.setMonth(monthEnd.getMonth() + 1);
+          
+          const monthUsers = await User.countDocuments({
+            createdAt: { $gte: monthStart, $lt: monthEnd }
+          });
+          
+          userGrowth.push({
+            month: monthStart.toLocaleString('default', { month: 'short' }),
+            users: monthUsers
+          });
+        }
+
+        return {
+          stats: {
+            totalStudents,
+            activeInstructors,
+            totalCourses,
+            totalRevenue: revenueResult[0]?.total || 0,
+            totalTransactions: revenueResult[0]?.count || 0,
+            systemHealth: calculateSystemHealthScore(systemHealth)
+          },
+          systemStats: systemHealth,
+          recentUsers: recentUsers.map(u => ({
+            id: u._id,
+            name: `${u.firstName} ${u.lastName}`,
+            email: u.email,
+            role: u.role,
+            avatar: u.avatar,
+            status: u.isActive ? 'active' : 'inactive',
+            joinDate: u.createdAt
+          })),
+          analytics: { userGrowth }
+        };
+      } catch (error) {
+        console.error('Error fetching dashboard data:', error);
+        throw new Error('Failed to fetch dashboard data');
+      }
     };
+
+    // Get data from cache or fetch fresh
+    const data = req.query.refresh === 'true' 
+      ? await fetchData() 
+      : await getCachedData(fetchData);
+
+    // Send the response
+    res.json({
+      success: true,
+      data
+    });
+    
+    // Helper function to format uptime
+    function formatUptime(seconds) {
+      const days = Math.floor(seconds / (3600 * 24));
+      const hours = Math.floor((seconds % (3600 * 24)) / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      return `${days}d ${hours}h ${minutes}m`;
+    }
+
+    // Calculate system health score (0-100)
+    function calculateSystemHealthScore(systemStats) {
+      try {
+        const cpuLoad = parseFloat(systemStats.cpu.current);
+        const memoryUsage = systemStats.memory.usage;
+        const diskUsage = systemStats.storage.usage || 0;
+        const activeSessions = systemStats.activeSessions || 0;
+        
+        // Calculate scores (lower is better for load/usage)
+        const cpuScore = Math.max(0, 100 - (cpuLoad * 0.8));
+        const memoryScore = 100 - memoryUsage;
+        const diskScore = 100 - diskUsage;
+        const sessionScore = Math.min(100, 100 - (activeSessions * 0.5));
+        
+        // Weighted average
+        const healthScore = Math.round(
+          (cpuScore * 0.3) + 
+          (memoryScore * 0.3) + 
+          (diskScore * 0.2) + 
+          (sessionScore * 0.2)
+        );
+        
+        return Math.max(0, Math.min(100, healthScore));
+      } catch (error) {
+        console.error('Error calculating system health score:', error);
+        return 100; // Default to healthy if calculation fails
+      }
+    }
     
     // Get recent users
     const recentUsers = await User.find()

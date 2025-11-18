@@ -162,10 +162,8 @@ const quizController = {
   }
 };
 
-module.exports = quizController;
-
 // Backwards-compatible handlers expected by student routes
-exports.getAvailableQuizzes = async (req, res, next) => {
+const getAvailableQuizzes = async (req, res, next) => {
   try {
     // Return published quizzes (or all published for now)
     const quizzes = await Quiz.find({ isPublished: true })
@@ -177,7 +175,7 @@ exports.getAvailableQuizzes = async (req, res, next) => {
   }
 };
 
-exports.getQuizAttempt = async (req, res, next) => {
+const getQuizAttempt = async (req, res, next) => {
   try {
     const { attemptId } = req.params;
     const attempt = await Submission.findById(attemptId);
@@ -186,4 +184,11 @@ exports.getQuizAttempt = async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+};
+
+// Export all handlers
+module.exports = {
+  ...quizController,
+  getAvailableQuizzes,
+  getQuizAttempt
 };

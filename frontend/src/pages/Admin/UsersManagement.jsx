@@ -1,910 +1,703 @@
-// import React, { useState, useEffect } from 'react';
-// import { 
-//   FiUsers, FiPlus, FiEdit2, FiTrash2, FiEye, FiDownload, 
-//   FiSearch, FiChevronDown, FiChevronUp, FiX, FiCheck
-// } from 'react-icons/fi';
-// import { 
-//   getAllUsers, createUser, updateUser, deleteUser, 
-//   bulkUpdateUsers, exportUsers, downloadFile 
-// } from '../../api/crudApi';
-// import Modal from '../../components/Modal';
-// import ConfirmDialog from '../../components/ConfirmDialog';
-// import UserForm from '../../components/UserForm';
-// import Loader from '../../components/Loader';
+// f:\lms\LMS-System\frontend\src\pages\Admin\UsersManagement.jsx
+import React, { useState, useEffect, useCallback } from 'react';
+import { Table, Button, Space, Modal, Form, Input, Select, message, Popconfirm, Tag, Badge, Card, Row, Col, DatePicker, Tooltip } from 'antd';
+import { PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined, FilterOutlined, SyncOutlined } from '@ant-design/icons';
+import { useForm } from 'antd/es/form/Form';
+import moment from 'moment';
+import api from '../../services/api';
+import { debounce } from 'lodash';
 
-// const UsersManagement = () => {
-//   const [users, setUsers] = useState([]);
-//   const [loading, setLoading] = useState(true);
-//   const [error, setError] = useState('');
-//   const [searchQuery, setSearchQuery] = useState('');
-//   const [filters, setFilters] = useState({ role: 'all', status: 'all' });
-//   const [sortConfig, setSortConfig] = useState({ key: 'createdAt', direction: 'desc' });
-//   const [selectedUsers, setSelectedUsers] = useState([]);
-//   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0 });
-  
-//   // Modals
-//   const [showAddModal, setShowAddModal] = useState(false);
-//   const [showEditModal, setShowEditModal] = useState(false);
-//   const [showViewModal, setShowViewModal] = useState(false);
-//   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-//   const [currentUser, setCurrentUser] = useState(null);
+const { Option } = Select;
+const { RangePicker } = DatePicker;
 
-//   useEffect(() => {
-//     fetchUsers();
-//   }, [pagination.page, filters, sortConfig, searchQuery]);
-
-//   const fetchUsers = async () => {
-//     try {
-//       setLoading(true);
-//       const params = {
-//         page: pagination.page,
-//         limit: pagination.limit,
-//         q: searchQuery,
-//         role: filters.role,
-//         status: filters.status,
-//         sortBy: sortConfig.key,
-//         sortOrder: sortConfig.direction
-//       };
-//       const response = await getAllUsers(params);
-//       setUsers(response.data?.items || response.items || []);
-//       setPagination(prev => ({
-//         ...prev,
-//         total: response.data?.pagination?.total || response.pagination?.total || 0
-//       }));
-//       setError('');
-//     } catch (err) {
-//       setError(err.message || 'Failed to load users');
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
-
-//   const handleCreate = async (userData) => {
-//     try {
-//       await createUser(userData);
-//       setShowAddModal(false);
-//       fetchUsers();
-//     } catch (err) {
-//       alert(err.message || 'Failed to create user');
-//     }
-//   };
-
-//   const handleUpdate = async (userData) => {
-//     try {
-//       await updateUser(currentUser._id, userData);
-//       setShowEditModal(false);
-//       setCurrentUser(null);
-//       fetchUsers();
-//     } catch (err) {
-//       alert(err.message || 'Failed to update user');
-//     }
-//   };
-
-//   const handleDelete = async () => {
-//     try {
-//       await deleteUser(currentUser._id);
-//       setShowDeleteDialog(false);
-//       setCurrentUser(null);
-//       fetchUsers();
-//     } catch (err) {
-//       alert(err.message || 'Failed to delete user');
-//     }
-//   };
-
-//   const handleBulkAction = async (action) => {
-//     if (selectedUsers.length === 0) {
-//       alert('Please select at least one user');
-//       return;
-//     }
-//     try {
-//       await bulkUpdateUsers(selectedUsers, action);
-//       setSelectedUsers([]);
-//       fetchUsers();
-//     } catch (err) {
-//       alert(err.message || 'Failed to perform bulk action');
-//     }
-//   };
-
-//   const handleExport = async () => {
-//     try {
-//       const blob = await exportUsers({ q: searchQuery, ...filters });
-//       downloadFile(blob, `users_${Date.now()}.csv`);
-//     } catch (err) {
-//       alert(err.message || 'Failed to export users');
-//     }
-//   };
-
-//   const handleSort = (key) => {
-//     setSortConfig(prev => ({
-//       key,
-//       direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc'
-//     }));
-//   };
-
-//   const toggleSelectUser = (userId) => {
-//     setSelectedUsers(prev => 
-//       prev.includes(userId) 
-//         ? prev.filter(id => id !== userId)
-//         : [...prev, userId]
-//     );
-//   };
-
-//   const toggleSelectAll = () => {
-//     if (selectedUsers.length === users.length) {
-//       setSelectedUsers([]);
-//     } else {
-//       setSelectedUsers(users.map(u => u._id));
-//     }
-//   };
-
-//   const SortIcon = ({ column }) => {
-//     if (sortConfig.key !== column) return null;
-//     return sortConfig.direction === 'asc' ? <FiChevronUp className="inline" /> : <FiChevronDown className="inline" />;
-//   };
-
-//   if (loading && users.length === 0) return <Loader />;
-
-//   const navigation = [
-//     { name: 'Dashboard', href: '/admin/dashboard', icon: FiHome, current: location.pathname === '/admin/dashboard' },
-//     { name: 'Users', href: '/admin/users', icon: FiUsers, current: location.pathname.startsWith('/admin/users') },
-//     { name: 'Courses', href: '/admin/courses', icon: FiBookOpen, current: location.pathname.startsWith('/admin/courses') },
-//     { name: 'Assignments', href: '/admin/assignments', icon: FiUsers, current: location.pathname.startsWith('/admin/assignments') },
-//     { name: 'Analytics', href: '/admin/analytics', icon: FiBarChart2, current: location.pathname.startsWith('/admin/analytics') },
-//     { name: 'System', href: '/admin/system', icon: FiServer, current: location.pathname.startsWith('/admin/system') },
-//     { name: 'Settings', href: '/admin/settings', icon: FiSettings, current: location.pathname.startsWith('/admin/settings') },
-//   ];
-
-//   return (
-//     <div className="min-h-screen bg-gray-100 flex">
-//       {/* Purple Sidebar */}
-//       <div className="w-64 bg-purple-600 text-white flex flex-col">
-//         <div className="p-6 border-b border-purple-700">
-//           <h1 className="text-2xl font-bold">Akademi</h1>
-//         </div>
-        
-//         <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-//           {navigation.map((item) => (
-//             <Link
-//               key={item.name}
-//               to={item.href}
-//               className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${
-//                 item.current 
-//                   ? 'bg-purple-700 text-white' 
-//                   : 'text-purple-100 hover:bg-purple-700'
-//               }`}
-//             >
-//               <item.icon className="w-5 h-5 flex-shrink-0" />
-//               <span className="flex-1">{item.name}</span>
-//               {item.current && <FiChevronRight className="w-4 h-4" />}
-//             </Link>
-//           ))}
-//         </nav>
-//       </div>
-
-//       {/* Main Content */}
-//       <div className="flex-1 flex flex-col overflow-hidden">
-//         {/* Top Header */}
-//         <header className="bg-white shadow-sm border-b border-gray-200">
-//           <div className="px-6 py-4 flex items-center justify-between">
-//             <h2 className="text-xl font-semibold text-gray-900">Users Management</h2>
-//             <div className="flex items-center gap-4">
-//               <button className="p-2 hover:bg-gray-100 rounded-full">
-//                 <FiSearch className="w-5 h-5 text-gray-600" />
-//               </button>
-//               <button className="p-2 hover:bg-gray-100 rounded-full">
-//                 <FiBell className="w-5 h-5 text-gray-600" />
-//               </button>
-//               <div className="w-8 h-8 rounded-full bg-purple-500 flex items-center justify-center">
-//                 <span className="text-white text-sm font-medium">
-//                   {user?.firstName?.[0] || 'A'}
-//                 </span>
-//               </div>
-//             </div>
-//           </div>
-//         </header>
-
-//         <div className="flex-1 overflow-y-auto p-6">
-//       <div className="mb-6 flex items-center justify-between">
-//         <div className="flex gap-2">
-//           <button
-//             onClick={() => setShowAddModal(true)}
-//             className="flex items-center gap-2 px-4 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700"
-//           >
-//             <FiPlus /> Add User
-//           </button>
-//           <button
-//             onClick={handleExport}
-//             className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-md hover:bg-gray-50"
-//           >
-//             <FiDownload /> Export
-//           </button>
-//         </div>
-//       </div>
-
-//       {/* Filters and Search */}
-//       <div className="mb-4 flex flex-wrap gap-4 items-center">
-//         <div className="flex-1 min-w-[300px]">
-//           <div className="relative">
-//             <FiSearch className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-//             <input
-//               type="text"
-//               placeholder="Search users..."
-//               value={searchQuery}
-//               onChange={(e) => {
-//                 setSearchQuery(e.target.value);
-//                 setPagination(prev => ({ ...prev, page: 1 }));
-//               }}
-//               className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-//             />
-//           </div>
-//         </div>
-//         <select
-//           value={filters.role}
-//           onChange={(e) => {
-//             setFilters(prev => ({ ...prev, role: e.target.value }));
-//             setPagination(prev => ({ ...prev, page: 1 }));
-//           }}
-//           className="px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-//         >
-//           <option value="all">All Roles</option>
-//           <option value="student">Student</option>
-//           <option value="teacher">Teacher</option>
-//           <option value="admin">Admin</option>
-//         </select>
-//         <select
-//           value={filters.status}
-//           onChange={(e) => {
-//             setFilters(prev => ({ ...prev, status: e.target.value }));
-//             setPagination(prev => ({ ...prev, page: 1 }));
-//           }}
-//           className="px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
-//         >
-//           <option value="all">All Status</option>
-//           <option value="active">Active</option>
-//           <option value="inactive">Inactive</option>
-//         </select>
-//         {selectedUsers.length > 0 && (
-//           <div className="flex gap-2">
-//             <button
-//               onClick={() => handleBulkAction('activate')}
-//               className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
-//             >
-//               Activate ({selectedUsers.length})
-//             </button>
-//             <button
-//               onClick={() => handleBulkAction('deactivate')}
-//               className="px-4 py-2 bg-yellow-600 text-white rounded-md hover:bg-yellow-700"
-//             >
-//               Deactivate ({selectedUsers.length})
-//             </button>
-//           </div>
-//         )}
-//       </div>
-
-//       {error && (
-//         <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md">{error}</div>
-//       )}
-
-//       {/* Table */}
-//       <div className="bg-white rounded-lg shadow overflow-hidden">
-//         <table className="min-w-full divide-y divide-gray-200">
-//           <thead className="bg-gray-50">
-//             <tr>
-//               <th className="px-6 py-3 text-left">
-//                 <input
-//                   type="checkbox"
-//                   checked={selectedUsers.length === users.length && users.length > 0}
-//                   onChange={toggleSelectAll}
-//                   className="rounded border-gray-300 text-purple-600 focus:ring-purple-500"
-//                 />
-//               </th>
-//               <th 
-//                 className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
-//                 onClick={() => handleSort('firstName')}
-//               >
-//                 Name <SortIcon column="firstName" />
-//               </th>
-//               <th 
-//                 className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
-//                 onClick={() => handleSort('email')}
-//               >
-//                 Email <SortIcon column="email" />
-//               </th>
-//               <th 
-//                 className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
-//                 onClick={() => handleSort('role')}
-//               >
-//                 Role <SortIcon column="role" />
-//               </th>
-//               <th 
-//                 className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
-//                 onClick={() => handleSort('isActive')}
-//               >
-//                 Status <SortIcon column="isActive" />
-//               </th>
-//               <th 
-//                 className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:bg-gray-100"
-//                 onClick={() => handleSort('createdAt')}
-//               >
-//                 Created <SortIcon column="createdAt" />
-//               </th>
-//               <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-//                 Actions
-//               </th>
-//             </tr>
-//           </thead>
-//           <tbody className="bg-white divide-y divide-gray-200">
-//             {users.map((user) => (
-//               <tr key={user._id} className="hover:bg-gray-50">
-//                 <td className="px-6 py-4">
-//                   <input
-//                     type="checkbox"
-//                     checked={selectedUsers.includes(user._id)}
-//                     onChange={() => toggleSelectUser(user._id)}
-//                     className="rounded border-gray-300 text-purple-600 focus:ring-purple-500"
-//                   />
-//                 </td>
-//                 <td className="px-6 py-4 whitespace-nowrap">
-//                   <div className="text-sm font-medium text-gray-900">
-//                     {user.firstName} {user.lastName}
-//                   </div>
-//                 </td>
-//                 <td className="px-6 py-4 whitespace-nowrap">
-//                   <div className="text-sm text-gray-500">{user.email}</div>
-//                 </td>
-//                 <td className="px-6 py-4 whitespace-nowrap">
-//                   <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-purple-100 text-purple-800 capitalize">
-//                     {user.role}
-//                   </span>
-//                 </td>
-//                 <td className="px-6 py-4 whitespace-nowrap">
-//                   <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-//                     user.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-//                   }`}>
-//                     {user.isActive ? 'Active' : 'Inactive'}
-//                   </span>
-//                 </td>
-//                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-//                   {new Date(user.createdAt).toLocaleDateString()}
-//                 </td>
-//                 <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-//                   <div className="flex justify-end gap-2">
-//                     <button
-//                       onClick={() => {
-//                         setCurrentUser(user);
-//                         setShowViewModal(true);
-//                       }}
-//                       className="text-blue-600 hover:text-blue-900"
-//                       title="View"
-//                     >
-//                       <FiEye />
-//                     </button>
-//                     <button
-//                       onClick={() => {
-//                         setCurrentUser(user);
-//                         setShowEditModal(true);
-//                       }}
-//                       className="text-indigo-600 hover:text-indigo-900"
-//                       title="Edit"
-//                     >
-//                       <FiEdit2 />
-//                     </button>
-//                     <button
-//                       onClick={() => {
-//                         setCurrentUser(user);
-//                         setShowDeleteDialog(true);
-//                       }}
-//                       className="text-red-600 hover:text-red-900"
-//                       title="Delete"
-//                     >
-//                       <FiTrash2 />
-//                     </button>
-//                   </div>
-//                 </td>
-//               </tr>
-//             ))}
-//           </tbody>
-//         </table>
-
-//         {/* Pagination */}
-//         {pagination.totalPages > 1 && (
-//           <div className="bg-white px-4 py-3 flex items-center justify-between border-t border-gray-200">
-//             <div className="text-sm text-gray-700">
-//               Showing {(pagination.page - 1) * pagination.limit + 1} to {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total} results
-//             </div>
-//             <div className="flex gap-2">
-//               <button
-//                 onClick={() => setPagination(prev => ({ ...prev, page: prev.page - 1 }))}
-//                 disabled={pagination.page === 1}
-//                 className="px-4 py-2 border border-gray-300 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
-//               >
-//                 Previous
-//               </button>
-//               <button
-//                 onClick={() => setPagination(prev => ({ ...prev, page: prev.page + 1 }))}
-//                 disabled={pagination.page >= pagination.totalPages}
-//                 className="px-4 py-2 border border-gray-300 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
-//               >
-//                 Next
-//               </button>
-//             </div>
-//           </div>
-//         )}
-//       </div>
-
-//       {/* Modals */}
-//       <Modal isOpen={showAddModal} onClose={() => setShowAddModal(false)} title="Add New User">
-//         <UserForm onSubmit={handleCreate} onCancel={() => setShowAddModal(false)} />
-//       </Modal>
-
-//       <Modal isOpen={showEditModal} onClose={() => {
-//         setShowEditModal(false);
-//         setCurrentUser(null);
-//       }} title="Edit User">
-//         {currentUser && (
-//           <UserForm 
-//             user={currentUser} 
-//             onSubmit={handleUpdate} 
-//             onCancel={() => {
-//               setShowEditModal(false);
-//               setCurrentUser(null);
-//             }} 
-//           />
-//         )}
-//       </Modal>
-
-//       <Modal isOpen={showViewModal} onClose={() => {
-//         setShowViewModal(false);
-//         setCurrentUser(null);
-//       }} title="User Details">
-//         {currentUser && (
-//           <div className="space-y-4">
-//             <div>
-//               <label className="text-sm font-medium text-gray-700">Name</label>
-//               <p className="mt-1 text-gray-900">{currentUser.firstName} {currentUser.lastName}</p>
-//             </div>
-//             <div>
-//               <label className="text-sm font-medium text-gray-700">Email</label>
-//               <p className="mt-1 text-gray-900">{currentUser.email}</p>
-//             </div>
-//             <div>
-//               <label className="text-sm font-medium text-gray-700">Role</label>
-//               <p className="mt-1 text-gray-900 capitalize">{currentUser.role}</p>
-//             </div>
-//             <div>
-//               <label className="text-sm font-medium text-gray-700">Status</label>
-//               <p className="mt-1">
-//                 <span className={`px-2 py-1 rounded-full text-xs ${
-//                   currentUser.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-//                 }`}>
-//                   {currentUser.isActive ? 'Active' : 'Inactive'}
-//                 </span>
-//               </p>
-//             </div>
-//             <div>
-//               <label className="text-sm font-medium text-gray-700">Created</label>
-//               <p className="mt-1 text-gray-900">{new Date(currentUser.createdAt).toLocaleString()}</p>
-//             </div>
-//           </div>
-//         )}
-//       </Modal>
-
-//       <ConfirmDialog
-//         isOpen={showDeleteDialog}
-//         onClose={() => {
-//           setShowDeleteDialog(false);
-//           setCurrentUser(null);
-//         }}
-//         onConfirm={handleDelete}
-//         title="Delete User"
-//         message={`Are you sure you want to delete ${currentUser?.firstName} ${currentUser?.lastName}? This action cannot be undone.`}
-//         confirmText="Delete"
-//       />
-//         </div>
-//       </div>
-//     </div>
-//   );
-// };
-
-// export default UsersManagement;
-
-// frontend/src/pages/Admin/UsersManagement.jsx
-import React, { useState, useEffect } from 'react';
-import { 
-  FiSearch, 
-  FiFilter, 
-  FiDownload, 
-  FiUserPlus, 
-  FiEdit2, 
-  FiTrash2, 
-  FiUser,
-  FiCheck,
-  FiX
-} from 'react-icons/fi';
-import BaseAdminPage from './BaseAdminPage';
-import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import ConfirmationDialog from '../../components/ConfirmationDialog';
+const roles = [
+  { value: 'student', label: 'Student' },
+  { value: 'instructor', label: 'Instructor' },
+  { value: 'admin', label: 'Admin' }
+];
 
 const UsersManagement = () => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const [currentUser, setCurrentUser] = useState(null);
   const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [selectedRole, setSelectedRole] = useState('all');
-  const [selectedUsers, setSelectedUsers] = useState([]);
-  const itemsPerPage = 10;
+  const [loading, setLoading] = useState(false);
+  const [pagination, setPagination] = useState({
+    current: 1,
+    pageSize: 10,
+    total: 0,
+  });
+  const [filters, setFilters] = useState({
+    role: undefined,
+    status: undefined,
+    search: '',
+    startDate: null,
+    endDate: null,
+  });
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [editingUser, setEditingUser] = useState(null);
+  const [form] = Form.useForm();
+  const [formLoading, setFormLoading] = useState(false);
 
-  // Mock data fetch - replace with actual API call
-  useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        // Simulate API call
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        
-        // Mock data
-        const mockUsers = Array(25).fill().map((_, i) => {
-          const roles = ['admin', 'instructor', 'student'];
-          const statuses = ['active', 'inactive', 'suspended'];
-          const role = roles[i % 3];
-          return {
-            id: `USR${1000 + i}`,
-            firstName: `User${i + 1}`,
-            lastName: `Last${i + 1}`,
-            email: `${role}${i + 1}@example.com`,
-            role,
-            status: statuses[Math.floor(Math.random() * statuses.length)],
-            lastLogin: new Date(Date.now() - Math.floor(Math.random() * 30) * 24 * 60 * 60 * 1000),
-            joinDate: new Date(Date.now() - Math.floor(Math.random() * 365) * 24 * 60 * 60 * 1000)
-          };
-        });
-
-        setUsers(mockUsers);
-        setLoading(false);
-      } catch (err) {
-        setError('Failed to fetch users');
-        setLoading(false);
-      }
-    };
-
-    fetchUsers();
-  }, []);
-
-  const handleDelete = async () => {
-    if (!currentUser) return;
-    
+  const fetchUsers = useCallback(async (params = {}) => {
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 500));
+      setLoading(true);
+      const { current = 1, pageSize = 10, ...restParams } = params;
       
-      setUsers(users.filter(user => user.id !== currentUser.id));
-      setShowDeleteDialog(false);
-      setCurrentUser(null);
-    } catch (err) {
-      setError('Failed to delete user');
+      // Prepare query parameters
+      const queryParams = {
+        page: current,
+        limit: pageSize,
+        ...(filters.role && { role: filters.role }),
+        ...(filters.status && { status: filters.status }),
+        ...(filters.search && { search: filters.search }),
+        ...(filters.startDate && filters.endDate && {
+          startDate: moment(filters.startDate).startOf('day').toISOString(),
+          endDate: moment(filters.endDate).endOf('day').toISOString()
+        }),
+        ...restParams
+      };
+
+      // Remove undefined values
+      Object.keys(queryParams).forEach(key => 
+        queryParams[key] === undefined && delete queryParams[key]
+      );
+
+      const response = await api.get('/users/all', { 
+        params: queryParams
+      });
+      
+      if (!response.data) {
+        throw new Error('No data received from server');
+      }
+
+      // The backend returns { success: true, users: [...], pagination: {...} }
+      const { users = [], pagination = {} } = response.data;
+      
+      setUsers(Array.isArray(users) ? users : []);
+      setPagination(prev => ({
+        ...prev,
+        total: pagination.total || 0,
+        pageSize: pagination.limit || pageSize,
+        current: pagination.page || current,
+      }));
+    } catch (error) {
+      console.error('Error fetching users:', error);
+      message.error(error.response?.data?.message || 'Failed to fetch users');
+      setUsers([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [filters]);
+
+  // Debounced search
+  const debouncedFetchUsers = useCallback(debounce(fetchUsers, 500), [fetchUsers]);
+
+  // Fetch users when component mounts or filters change
+  useEffect(() => {
+    fetchUsers({
+      current: 1,
+      pageSize: pagination.pageSize,
+    });
+  }, [filters, fetchUsers]);
+
+  const handleTableChange = (pagination, filters, sorter) => {
+    const params = {
+      page: pagination.current,
+      pageSize: pagination.pageSize,
+      ...(sorter.field && { sortBy: sorter.field }),
+      ...(sorter.order && { sortOrder: sorter.order.replace('end', '') }),
+    };
+    
+    fetchUsers(params);
+  };
+
+  const handleSearch = (e) => {
+    const value = e.target.value;
+    setFilters(prev => ({
+      ...prev,
+      search: value,
+    }));
+    
+    if (value.length === 0 || value.length > 2) {
+      debouncedFetchUsers({
+        search: value,
+        page: 1,
+        pageSize: pagination.pageSize,
+      });
     }
   };
 
-  const filteredUsers = users.filter(user => 
-    `${user.firstName} ${user.lastName}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const paginatedUsers = filteredUsers.slice(
-    (currentPage - 1) * itemsPerPage,
-    currentPage * itemsPerPage
-  );
-
-  const totalPages = Math.ceil(filteredUsers.length / itemsPerPage);
-
-  const handlePageChange = (page) => setCurrentPage(page);
-
-  const getRoleBadge = (role) => {
-    const roleClasses = {
-      admin: 'bg-purple-100 text-purple-800',
-      instructor: 'bg-blue-100 text-blue-800',
-      student: 'bg-green-100 text-green-800'
-    };
-
-    return (
-      <span className={`px-2 py-1 text-xs font-medium rounded-full ${roleClasses[role]}`}>
-        {role.charAt(0).toUpperCase() + role.slice(1)}
-      </span>
-    );
+  const handleDateRangeChange = (dates) => {
+    setFilters(prev => ({
+      ...prev,
+      startDate: dates ? dates[0] : null,
+      endDate: dates ? dates[1] : null,
+    }));
   };
 
-  const getStatusBadge = (status) => {
-    const statusClasses = {
-      active: 'bg-green-100 text-green-800',
-      inactive: 'bg-yellow-100 text-yellow-800',
-      suspended: 'bg-red-100 text-red-800'
-    };
-
-    return (
-      <span className={`px-2 py-1 text-xs font-medium rounded-full ${statusClasses[status]}`}>
-        {status.charAt(0).toUpperCase() + status.slice(1)}
-      </span>
-    );
+  const handleFilterChange = (key, value) => {
+    setFilters(prev => ({
+      ...prev,
+      [key]: value,
+    }));
   };
 
-  if (loading) {
-    return (
-      <BaseAdminPage title="Users Management" subtitle="Loading users...">
-        <div className="flex justify-center items-center h-64">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-indigo-500"></div>
-        </div>
-      </BaseAdminPage>
-    );
-  }
+  const resetFilters = () => {
+    setFilters({
+      role: undefined,
+      status: undefined,
+      search: '',
+      startDate: null,
+      endDate: null,
+    });
+  };
 
-  if (error) {
-    return (
-      <BaseAdminPage title="Users Management" subtitle="Error loading users">
-        <div className="bg-red-50 border-l-4 border-red-400 p-4">
-          <div className="flex">
-            <div className="flex-shrink-0">
-              <FiX className="h-5 w-5 text-red-400" />
-            </div>
-            <div className="ml-3">
-              <p className="text-sm text-red-700">{error}</p>
-            </div>
-          </div>
-        </div>
-      </BaseAdminPage>
-    );
-  }
+  const handleAddUser = () => {
+    setEditingUser(null);
+    form.resetFields();
+    setIsModalVisible(true);
+  };
+
+  const handleEditUser = (user) => {
+    setEditingUser(user);
+    form.setFieldsValue({
+      ...user,
+      isActive: user.isActive !== false
+    });
+    setIsModalVisible(true);
+  };
+
+  const handleDeleteUser = async (userId) => {
+    try {
+      await api.delete(`/admin/users/${userId}`);
+      message.success('User deleted successfully');
+      
+      // Check if we need to go to the previous page
+      const isLastItem = users.length === 1 && pagination.current > 1;
+      const newPage = isLastItem ? pagination.current - 1 : pagination.current;
+      
+      fetchUsers({
+        page: newPage,
+        pageSize: pagination.pageSize,
+      });
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      message.error(error.response?.data?.message || 'Failed to delete user');
+    }
+  };
+
+  const handleStatusChange = async (userId, isActive) => {
+    try {
+      await api.put(`/users/${userId}`, { isActive: !isActive });
+      message.success(`User ${!isActive ? 'activated' : 'deactivated'} successfully`);
+      
+      // Update local state for immediate UI feedback
+      setUsers(prevUsers =>
+        prevUsers.map(user =>
+          user._id === userId ? { ...user, isActive: !isActive } : user
+        )
+      );
+    } catch (error) {
+      console.error('Error updating user status:', error);
+      message.error(error.response?.data?.message || 'Failed to update user status');
+    }
+  };
+
+  const handleSubmit = async (values) => {
+    try {
+      setFormLoading(true);
+      console.log('Submitting form with values:', values);
+      
+      if (editingUser) {
+        // Update existing user
+        console.log('Updating user with ID:', editingUser._id);
+        const response = await api.put(`/users/${editingUser._id}`, {
+          firstName: values.firstName.trim(),
+          lastName: values.lastName.trim(),
+          phone: values.phone,
+          role: values.role,
+          isActive: values.isActive
+        });
+        console.log('Update response:', response);
+        message.success('User updated successfully');
+      } else {
+        // Create new user
+        console.log('Creating new user');
+        const userData = {
+          firstName: values.firstName.trim(),
+          lastName: values.lastName.trim(),
+          email: values.email.toLowerCase().trim(),
+          password: values.password || 'DefaultPassword123!',
+          role: values.role || 'student',
+          isActive: values.isActive !== undefined ? values.isActive : true,
+          phone: values.phone || ''
+        };
+        
+        console.log('Sending user data:', userData);
+        const response = await api.post('/users/students', userData);
+        console.log('Create response:', response);
+        message.success('User created successfully');
+      }
+      
+      setIsModalVisible(false);
+      fetchUsers({
+        page: pagination.current,
+        pageSize: pagination.pageSize,
+      });
+    } catch (error) {
+      console.group('Error in handleSubmit');
+      console.log('Error object:', error);
+      console.log('Error message:', error.message);
+      console.log('Response status:', error.response?.status);
+      console.log('Response data:', error.response?.data);
+      console.log('Response headers:', error.response?.headers);
+      console.groupEnd();
+      
+      let errorMessage = 'Failed to save user. ';
+      
+      // Handle specific error cases
+      if (error.response?.status === 409) {
+        errorMessage = 'A user with this email already exists. Please use a different email address.';
+        // Focus the email field
+        setTimeout(() => {
+          const emailInput = document.querySelector('input[type="email"]');
+          if (emailInput) emailInput.focus();
+        }, 100);
+      } 
+      // Handle other error cases
+      else if (error.response?.data?.message) {
+        errorMessage += error.response.data.message;
+      } else if (error.response?.data?.error) {
+        errorMessage += error.response.data.error;
+      } else if (error.message) {
+        errorMessage += error.message;
+      } else {
+        errorMessage += 'An unknown error occurred. Please try again.';
+      }
+      
+      // Show error to user
+      message.error(errorMessage);
+    } finally {
+      setFormLoading(false);
+    }
+  };
+
+  const columns = [
+    {
+      title: 'Name',
+      key: 'name',
+      sorter: true,
+      render: (_, record) => `${record.firstName || ''} ${record.lastName || ''}`.trim(),
+    },
+    {
+      title: 'Email',
+      dataIndex: 'email',
+      key: 'email',
+      sorter: true,
+    },
+    {
+      title: 'Role',
+      dataIndex: 'role',
+      key: 'role',
+      filters: [
+        { text: 'Student', value: 'student' },
+        { text: 'Teacher', value: 'teacher' },
+        { text: 'Admin', value: 'admin' },
+      ],
+      render: (role) => {
+        const color = role === 'admin' ? 'volcano' : role === 'teacher' ? 'geekblue' : 'green';
+        return (
+          <Tag color={color} key={role}>
+            {role ? role.charAt(0).toUpperCase() + role.slice(1) : 'N/A'}
+          </Tag>
+        );
+      },
+    },
+    {
+      title: 'Status',
+      dataIndex: 'isActive',
+      key: 'status',
+      filters: [
+        { text: 'Active', value: 'active' },
+        { text: 'Inactive', value: 'inactive' },
+      ],
+      render: (isActive) => (
+        <Badge
+          status={isActive ? 'success' : 'error'}
+          text={isActive ? 'Active' : 'Inactive'}
+        />
+      ),
+    },
+    {
+      title: 'Joined Date',
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      sorter: true,
+      render: (date) => date ? moment(date).format('YYYY-MM-DD HH:mm') : 'N/A',
+    },
+    {
+      title: 'Actions',
+      key: 'actions',
+      render: (_, record) => (
+        <Space size="middle">
+          <Button
+            type="link"
+            icon={<EditOutlined />}
+            onClick={() => handleEditUser(record)}
+          />
+          <Popconfirm
+            title="Are you sure to delete this user?"
+            onConfirm={() => handleDeleteUser(record._id)}
+            okText="Yes"
+            cancelText="No"
+          >
+            <Button type="link" danger icon={<DeleteOutlined />} />
+          </Popconfirm>
+            <Popconfirm
+              title="Are you sure you want to delete this user?"
+              onConfirm={() => handleDeleteUser(record._id)}
+              okText="Yes"
+              cancelText="No"
+              placement="left"
+              okButtonProps={{ danger: true }}
+            >
+              <Button 
+                type="text" 
+                danger 
+                icon={<DeleteOutlined />} 
+                aria-label="Delete user"
+              />
+            </Popconfirm>
+          )}
+        </Space>
+      ),
+    },
+  ];
 
   return (
-    <BaseAdminPage
-      title="Users Management"
-      subtitle="Manage all user accounts and permissions"
-      headerAction={
-        <Link
-          to="/admin/users/add"
-          className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700"
-        >
-          <FiUserPlus className="mr-2 h-4 w-4" />
-          Add User
-        </Link>
-      }
-    >
-      <div className="space-y-6">
-        {/* Search and Filter Bar */}
-        <div className="flex flex-col sm:flex-row gap-4 justify-between">
-          <div className="relative flex-1 max-w-md">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <FiSearch className="h-5 w-5 text-gray-400" />
+    <div className="users-management">
+      <Card
+        title={
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span>Users Management</span>
+            <div>
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={handleAddUser}
+                style={{ marginRight: 8 }}
+              >
+                Add User
+              </Button>
+              <Button
+                icon={<SyncOutlined />}
+                onClick={() => fetchUsers({
+                  page: pagination.current,
+                  pageSize: pagination.pageSize,
+                })}
+                loading={loading}
+                style={{ marginRight: 8 }}
+              >
+                Refresh
+              </Button>
             </div>
-            <input
-              type="text"
-              className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-              placeholder="Search users by name or email..."
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setCurrentPage(1);
-              }}
-            />
           </div>
-          <div className="flex gap-3">
-            <select
-              className="block w-40 pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md"
-              value={selectedRole}
-              onChange={(e) => {
-                setSelectedRole(e.target.value);
-                setCurrentPage(1);
-              }}
-            >
-              <option value="all">All Roles</option>
-              <option value="admin">Admin</option>
-              <option value="instructor">Instructor</option>
-              <option value="student">Student</option>
-            </select>
-            <button className="inline-flex items-center px-3 py-2 border border-gray-300 shadow-sm text-sm leading-4 font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50">
-              <FiFilter className="mr-2 h-4 w-4" />
-              Filter
-            </button>
-            <button className="inline-flex items-center px-3 py-2 border border-gray-300 shadow-sm text-sm leading-4 font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50">
-              <FiDownload className="mr-2 h-4 w-4" />
-              Export
-            </button>
-          </div>
+        }
+      >
+        <div className="table-filters" style={{ marginBottom: 16 }}>
+          <Row gutter={[16, 16]} align="middle">
+            <Col xs={24} sm={12} md={6}>
+              <Input
+                placeholder="Search by name or email"
+                prefix={<SearchOutlined />}
+                onChange={handleSearch}
+                allowClear
+                value={filters.search}
+              />
+            </Col>
+            <Col xs={24} sm={12} md={4}>
+              <Select
+                placeholder="Filter by role"
+                style={{ width: '100%' }}
+                allowClear
+                value={filters.role}
+                onChange={(value) => handleFilterChange('role', value)}
+                suffixIcon={<FilterOutlined />}
+              >
+                {roles.map(role => (
+                  <Option key={role.value} value={role.value}>
+                    {role.label}
+                  </Option>
+                ))}
+              </Select>
+            </Col>
+            <Col xs={24} sm={12} md={4}>
+              <Select
+                placeholder="Filter by status"
+                style={{ width: '100%' }}
+                allowClear
+                value={filters.status}
+                onChange={(value) => handleFilterChange('status', value)}
+                suffixIcon={<FilterOutlined />}
+              >
+                <Option value="active">Active</Option>
+                <Option value="inactive">Inactive</Option>
+              </Select>
+            </Col>
+            <Col xs={24} sm={12} md={8}>
+              <RangePicker
+                style={{ width: '100%' }}
+                value={[filters.startDate, filters.endDate]}
+                onChange={handleDateRangeChange}
+                format="YYYY-MM-DD"
+                placeholder={['Start Date', 'End Date']}
+                allowClear
+              />
+            </Col>
+            <Col xs={24} sm={12} md={2}>
+              <Button 
+                onClick={resetFilters}
+                style={{ width: '100%' }}
+                disabled={!Object.values(filters).some(Boolean)}
+              >
+                Reset Filters
+              </Button>
+            </Col>
+          </Row>
         </div>
 
-        {/* Users Table */}
-        <div className="overflow-hidden border-b border-gray-200 sm:rounded-lg">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  User
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Email
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Role
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Status
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Last Login
-                </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {paginatedUsers.map((user) => (
-                <motion.tr 
-                  key={user.id} 
-                  className="hover:bg-gray-50"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.2 }}
+        <Table
+          columns={columns}
+          dataSource={users}
+          rowKey="_id"
+          loading={loading}
+          pagination={{
+            ...pagination,
+            showSizeChanger: true,
+            showQuickJumper: true,
+            showTotal: (total, range) =>
+              `${range[0]}-${range[1]} of ${total} users`,
+            pageSizeOptions: ['10', '20', '50', '100'],
+          }}
+          onChange={handleTableChange}
+          scroll={{ x: 'max-content' }}
+          locale={{
+            emptyText: (
+              <div style={{ padding: '24px' }}>
+                <p>No users found</p>
+                <Button 
+                  type="link" 
+                  onClick={() => handleAddUser()}
+                  style={{ marginTop: 8 }}
                 >
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center">
-                      <div className="flex-shrink-0 h-10 w-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-600">
-                        <FiUser className="h-5 w-5" />
-                      </div>
-                      <div className="ml-4">
-                        <div className="text-sm font-medium text-gray-900">
-                          {user.firstName} {user.lastName}
-                        </div>
-                        <div className="text-sm text-gray-500">ID: {user.id}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {user.email}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    {getRoleBadge(user.role)}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    {getStatusBadge(user.status)}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {user.lastLogin.toLocaleDateString()}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <div className="flex justify-end space-x-3">
-                      <Link
-                        to={`/admin/users/${user.id}`}
-                        className="text-indigo-600 hover:text-indigo-900"
-                        title="View"
-                      >
-                        <FiUser className="h-5 w-5" />
-                      </Link>
-                      <Link
-                        to={`/admin/users/${user.id}/edit`}
-                        className="text-yellow-600 hover:text-yellow-900"
-                        title="Edit"
-                      >
-                        <FiEdit2 className="h-5 w-5" />
-                      </Link>
-                      <button
-                        onClick={() => {
-                          setCurrentUser(user);
-                          setShowDeleteDialog(true);
-                        }}
-                        className="text-red-600 hover:text-red-900"
-                        title="Delete"
-                      >
-                        <FiTrash2 className="h-5 w-5" />
-                      </button>
-                    </div>
-                  </td>
-                </motion.tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="bg-white px-4 py-3 flex items-center justify-between border-t border-gray-200 sm:px-6">
-            <div className="flex-1 flex justify-between sm:hidden">
-              <button
-                onClick={() => currentPage > 1 && handlePageChange(currentPage - 1)}
-                disabled={currentPage === 1}
-                className="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
-              >
-                Previous
-              </button>
-              <button
-                onClick={() => currentPage < totalPages && handlePageChange(currentPage + 1)}
-                disabled={currentPage === totalPages}
-                className="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
-              >
-                Next
-              </button>
-            </div>
-            <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
-              <div>
-                <p className="text-sm text-gray-700">
-                  Showing <span className="font-medium">{(currentPage - 1) * itemsPerPage + 1}</span> to{' '}
-                  <span className="font-medium">
-                    {Math.min(currentPage * itemsPerPage, filteredUsers.length)}
-                  </span>{' '}
-                  of <span className="font-medium">{filteredUsers.length}</span> results
-                </p>
+                  Add New User
+                </Button>
               </div>
-              <div>
-                <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
-                  <button
-                    onClick={() => handlePageChange(currentPage - 1)}
-                    disabled={currentPage === 1}
-                    className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
-                  >
-                    <span className="sr-only">Previous</span>
-                    <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                      <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
-                    </svg>
-                  </button>
-                  {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-                    let pageNum;
-                    if (totalPages <= 5) {
-                      pageNum = i + 1;
-                    } else if (currentPage <= 3) {
-                      pageNum = i + 1;
-                    } else if (currentPage >= totalPages - 2) {
-                      pageNum = totalPages - 4 + i;
-                    } else {
-                      pageNum = currentPage - 2 + i;
-                    }
-                    
-                    return (
-                      <button
-                        key={pageNum}
-                        onClick={() => handlePageChange(pageNum)}
-                        className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
-                          currentPage === pageNum
-                            ? 'z-10 bg-indigo-50 border-indigo-500 text-indigo-600'
-                            : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    );
-                  })}
-                  <button
-                    onClick={() => handlePageChange(currentPage + 1)}
-                    disabled={currentPage === totalPages}
-                    className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50"
-                  >
-                    <span className="sr-only">Next</span>
-                    <svg className="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                      <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
-                    </svg>
-                  </button>
-                </nav>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+            ),
+          }}
+        />
+      </Card>
 
-      {/* Delete Confirmation Dialog */}
-      <ConfirmationDialog
-        isOpen={showDeleteDialog}
-        onClose={() => {
-          setShowDeleteDialog(false);
-          setCurrentUser(null);
+      <Modal
+        title={editingUser ? 'Edit User' : 'Add New User'}
+        open={isModalVisible}
+        onCancel={() => {
+          setIsModalVisible(false);
+          form.resetFields();
         }}
-        onConfirm={handleDelete}
-        title="Delete User"
-        message={`Are you sure you want to delete ${currentUser?.firstName} ${currentUser?.lastName}? This action cannot be undone.`}
-        confirmText="Delete"
-        confirmVariant="danger"
-      />
-    </BaseAdminPage>
+        footer={null}
+        destroyOnClose
+        width={600}
+        afterOpenChange={(open) => {
+          if (open) {
+            if (editingUser) {
+              form.setFieldsValue({
+                ...editingUser,
+                isActive: editingUser.isActive !== false
+              });
+            } else {
+              form.setFieldsValue({
+                isActive: true,
+                role: 'student'
+              });
+            }
+          }
+        }}
+      >
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={handleSubmit}
+        >
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item
+                name="firstName"
+                label="First Name"
+                rules={[
+                  { 
+                    required: true, 
+                    message: 'Please input the first name!',
+                    whitespace: true 
+                  },
+                  {
+                    min: 2,
+                    message: 'First name must be at least 2 characters!',
+                  },
+                ]}
+              >
+                <Input placeholder="First name" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="lastName"
+                label="Last Name"
+                rules={[
+                  { 
+                    required: true, 
+                    message: 'Please input the last name!',
+                    whitespace: true 
+                  },
+                  {
+                    min: 2,
+                    message: 'Last name must be at least 2 characters!',
+                  },
+                ]}
+              >
+                <Input placeholder="Last name" />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Form.Item
+            name="email"
+            label="Email"
+            rules={[
+              { 
+                required: true, 
+                message: 'Please input the email!',
+                whitespace: true 
+              },
+              { 
+                type: 'email', 
+                message: 'Please enter a valid email!' 
+              },
+            ]}
+          >
+            <Input 
+              placeholder="Email address" 
+              disabled={!!editingUser}
+              suffix={
+                editingUser && (
+                  <Tooltip title="Email cannot be changed">
+                    <InfoCircleOutlined style={{ color: 'rgba(0,0,0,.45)' }} />
+                  </Tooltip>
+                )
+              }
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="phone"
+            label="Phone Number"
+            rules={[
+              {
+                pattern: /^[0-9\-\+\(\)\s]{10,20}$/,
+                message: 'Please enter a valid phone number!',
+              },
+            ]}
+          >
+            <Input placeholder="+1 (555) 123-4567" />
+          </Form.Item>
+
+          <Row gutter={16}>
+            <Col span={12}>
+              <Form.Item
+                name="role"
+                label="Role"
+                rules={[{ 
+                  required: true, 
+                  message: 'Please select a role!' 
+                }]}
+              >
+                <Select 
+                  placeholder="Select role"
+                  disabled={editingUser?.role === 'admin'}
+                >
+                  {roles.map(role => (
+                    <Option key={role.value} value={role.value}>
+                      {role.label}
+                    </Option>
+                  ))}
+                </Select>
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item
+                name="isActive"
+                label="Status"
+                valuePropName="checked"
+              >
+                <Select>
+                  <Option value={true}>Active</Option>
+                  <Option value={false}>Inactive</Option>
+                </Select>
+              </Form.Item>
+            </Col>
+          </Row>
+
+          {!editingUser && (
+            <Form.Item
+              name="password"
+              label="Password"
+              rules={[
+                { 
+                  required: true, 
+                  message: 'Please input the password!' 
+                },
+                { 
+                  min: 8, 
+                  message: 'Password must be at least 8 characters!' 
+                },
+                {
+                  pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/,
+                  message: 'Password must contain at least one uppercase letter, one lowercase letter, one number and one special character!',
+                },
+              ]}
+              hasFeedback
+            >
+              <Input.Password 
+                placeholder="Create a strong password" 
+                visibilityToggle={true}
+              />
+            </Form.Item>
+          )}
+
+          <Form.Item style={{ marginTop: 32, marginBottom: 0 }}>
+            <Space>
+              <Button 
+                type="primary" 
+                htmlType="submit" 
+                loading={formLoading}
+                disabled={formLoading}
+              >
+                {editingUser ? 'Update User' : 'Create User'}
+              </Button>
+              <Button 
+                onClick={() => setIsModalVisible(false)}
+                disabled={formLoading}
+              >
+                Cancel
+              </Button>
+              {editingUser && (
+                <span style={{ marginLeft: 16, color: '#8c8c8c' }}>
+                  Last updated: {moment(editingUser.updatedAt).fromNow()}
+                </span>
+              )}
+            </Space>
+          </Form.Item>
+        </Form>
+      </Modal>
+    </div>
   );
 };
 

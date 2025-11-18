@@ -51,6 +51,18 @@ export const getSuggestion = async (conversation) => {
   return response.data;
 };
 
+export const getRecentMessages = async (limit = 5) => {
+  try {
+    const response = await axios.get(`${API_BASE}/messages/conversations?limit=${limit}`, {
+      headers: getAuthHeader()
+    });
+    return response.data || [];
+  } catch (error) {
+    console.error('Error fetching recent messages:', error);
+    return [];
+  }
+};
+
 export const uploadVoiceMessage = async (audioFile) => {
   const formData = new FormData();
   formData.append('audio', audioFile);

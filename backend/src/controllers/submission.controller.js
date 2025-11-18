@@ -195,13 +195,10 @@ const submissionController = {
     }
 };
 
-module.exports = submissionController;
-
 // Backwards-compatible aliases expected by some routes
-// e.g. student.routes expects submitAssignment and getMySubmissions
-exports.submitAssignment = submissionController.createSubmission;
+const submitAssignment = submissionController.createSubmission;
 
-exports.getMySubmissions = async (req, res, next) => {
+const getMySubmissions = async (req, res, next) => {
     try {
         const studentId = req.user._id;
         const submissions = await Submission.find({ student: studentId })
@@ -211,4 +208,11 @@ exports.getMySubmissions = async (req, res, next) => {
     } catch (err) {
         next(err);
     }
+};
+
+// Export all handlers
+module.exports = {
+    ...submissionController,
+    submitAssignment,
+    getMySubmissions
 };

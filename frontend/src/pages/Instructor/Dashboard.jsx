@@ -1,7 +1,7 @@
 // src/pages/Instructor/Dashboard.jsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { getInstructorDashboard, getInstructorAnalytics } from '../../api/dashboardApi';
+import { getInstructorDashboard } from '../../api/dashboardApi';
 import { getInstructorCourses } from '../../api/instructorApi';
 import { getRecentMessages } from '../../api/messagesApi';
 import {
@@ -100,26 +100,44 @@ export default function InstructorDashboard() {
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
-        const [analytics, courses, messages] = await Promise.all([
-          getInstructorAnalytics(),
+        
+        // Fetch data with individual error handling for each API call
+        const [dashboardResponse, coursesResponse, messagesResponse] = await Promise.allSettled([
+          getInstructorDashboard(),
           getInstructorCourses(),
           getRecentMessages()
         ]);
+
+        // Handle dashboard response
+        const dashboardData = dashboardResponse.status === 'fulfilled' 
+          ? dashboardResponse.value 
+          : { stats: {}, recentActivity: [], upcomingEvents: [] };
+        
+        // Handle courses response
+        const coursesData = coursesResponse.status === 'fulfilled'
+          ? coursesResponse.value
+          : [];
+        
+        // Handle messages response
+        const messagesData = messagesResponse.status === 'fulfilled'
+          ? messagesResponse.value
+          : [];
+
         setDashboardData({
-          totalStudents: analytics.stats?.totalStudents || 0,
-          totalCourses: courses.stats?.totalCourses || 0,
-          pendingAssignments: analytics.stats?.assignmentsDue || 0,
-          recentActivities: analytics.recentActivity || [],
-          upcomingDeadlines: analytics.upcomingEvents || []
+          totalStudents: dashboardData.stats?.totalStudents || 0,
+          totalCourses: Array.isArray(coursesData) ? coursesData.length : 0,
+          pendingAssignments: dashboardData.stats?.assignmentsDue || 0,
+          recentActivities: dashboardData.recentActivity || [],
+          upcomingDeadlines: dashboardData.upcomingEvents || []
         });
+
       } catch (err) {
-        console.error('Error fetching dashboard data:', err);
-        setError('Failed to load dashboard data');
-        setLoading(false);
+        console.error('Unexpected error in fetchDashboardData:', err);
+        setError('Failed to load some dashboard data. Please try refreshing the page.');
         setSnackbar({
           open: true,
-          message: 'Failed to load dashboard data',
-          severity: 'error'
+          message: 'Some dashboard data could not be loaded.',
+          severity: 'warning'
         });
       } finally {
         setLoading(false);

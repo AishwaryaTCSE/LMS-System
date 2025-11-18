@@ -29,14 +29,128 @@ const InstructorStudents = () => {
   const [limit, setLimit] = useState(10);
   const [loading, setLoading] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [newStudent, setNewStudent] = useState({ firstName: '', lastName: '', email: '', password: '' });
+  const [newStudent, setNewStudent] = useState({ 
+    firstName: '', 
+    lastName: '', 
+    email: '', 
+    password: '',
+    confirmPassword: ''
+  });
+  const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const validateForm = () => {
+    const newErrors = {};
+    if (!newStudent.firstName.trim()) newErrors.firstName = 'First name is required';
+    if (!newStudent.lastName.trim()) newErrors.lastName = 'Last name is required';
+    if (!newStudent.email) {
+      newErrors.email = 'Email is required';
+    } else if (!/\S+@\S+\.\S+/.test(newStudent.email)) {
+      newErrors.email = 'Email is invalid';
+    }
+    if (!newStudent.password) {
+      newErrors.password = 'Password is required';
+    } else if (newStudent.password.length < 6) {
+      newErrors.password = 'Password must be at least 6 characters';
+    }
+    if (newStudent.password !== newStudent.confirmPassword) {
+      newErrors.confirmPassword = 'Passwords do not match';
+    }
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setNewStudent(prev => ({
+      ...prev,
+      [name]: value
+    }));
+    // Clear error when user starts typing
+    if (errors[name]) {
+      setErrors(prev => ({
+        ...prev,
+        [name]: ''
+      }));
+    }
+  };
+
+  const handleAddStudent = async (e) => {
+    e.preventDefault();
+    if (!validateForm()) return;
+
+    try {
+      setIsSubmitting(true);
+      const { confirmPassword, ...studentData } = newStudent;
+      await addStudent(studentData);
+      
+      // Reset form and close modal
+      setNewStudent({ 
+        firstName: '', 
+        lastName: '', 
+        email: '', 
+        password: '',
+        confirmPassword: ''
+      });
+      setErrors({});
+      setShowAddModal(false);
+      
+      // Refresh the students list
+      load();
+      toast.success('Student added successfully');
+    } catch (error) {
+      console.error('Error adding student:', error);
+      const errorMessage = error.response?.data?.message || 'Failed to add student';
+      toast.error(errorMessage);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const load = async () => {
     try {
       setLoading(true);
-      const data = await listStudents({ q: searchTerm, status: activeFilter, page, limit });
-      setStudents(data.items || []);
-      setTotal(data.pagination?.total || 0);
+      console.log('Fetching students with params:', {
+        searchTerm,
+        activeFilter,
+        page,
+        limit
+      });
+      
+      const response = await listStudents({ 
+        q: searchTerm, 
+        status: activeFilter === 'all' ? undefined : activeFilter, 
+        page, 
+        limit 
+      });
+      
+      console.log('Students API response:', response);
+      
+      // Handle both response formats for backward compatibility
+      const items = response.items || response.data?.items || [];
+      const totalItems = response.pagination?.total || response.data?.pagination?.total || 0;
+      
+      setStudents(Array.isArray(items) ? items : []);
+      setTotal(Number(totalItems) || 0);
+      
+      if (response.message) {
+        toast.success(response.message);
+      }
+    } catch (error) {
+      console.error('Error loading students:', {
+        message: error.message,
+        response: error.response?.data,
+        config: {
+          url: error.config?.url,
+          method: error.config?.method,
+          params: error.config?.params,
+          headers: error.config?.headers
+        }
+      });
+      const errorMessage = error.response?.data?.message || 'Failed to load students. Please try again.';
+      toast.error(errorMessage);
+      setStudents([]);
+      setTotal(0);
     } finally {
       setLoading(false);
     }
@@ -70,13 +184,41 @@ const InstructorStudents = () => {
           <p className="mt-1 text-sm text-gray-500">Manage and monitor your students' progress and activities</p>
         </div>
         <div className="mt-4 md:mt-0 flex space-x-3">
-          <button onClick={async()=>{
-            const blob = await exportStudents({ q: searchTerm, status: activeFilter });
-            const url = window.URL.createObjectURL(new Blob([blob], { type: 'text/csv' }));
-            const a = document.createElement('a');
-            a.href = url; a.download = `students_${new Date().toISOString().split('T')[0]}.csv`;
-            document.body.appendChild(a); a.click(); window.URL.revokeObjectURL(url); a.remove();
-          }} className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+          <button 
+            onClick={async () => {
+              try {
+                const blob = await exportStudents({ 
+                  q: searchTerm, 
+                  status: activeFilter === 'all' ? undefined : activeFilter 
+                });
+                
+                if (!blob) {
+                  throw new Error('No data received for export');
+                }
+                
+                const url = window.URL.createObjectURL(new Blob([blob], { type: 'text/csv' }));
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `students_${new Date().toISOString().split('T')[0]}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                a.remove();
+                
+                toast.success('Export started successfully');
+              } catch (error) {
+                console.error('Export failed:', error);
+                const errorMessage = error.response?.data?.message || 'Failed to export students';
+                toast.error(errorMessage);
+              }
+            }}
+            disabled={loading}
+            className={`inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium ${
+              loading 
+                ? 'bg-gray-100 text-gray-400 cursor-not-allowed' 
+                : 'text-gray-700 bg-white hover:bg-gray-50'
+            } focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500`}
+          >
             <FiDownload className="-ml-1 mr-2 h-4 w-4" />
             Export
           </button>

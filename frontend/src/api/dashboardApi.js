@@ -12,13 +12,43 @@ export const getStudentDashboard = async () => {
 };
 
 // Admin Dashboard API
-export const getAdminDashboard = async () => {
+export const getAdminDashboard = async (query = '') => {
   try {
-    const response = await axios.get('/admin/dashboard');
-    return response.data?.data || response.data || response;
+    const response = await axios.get(`/admin/dashboard${query}`);
+    console.log('Dashboard API Response:', response);
+    return {
+      success: true,
+      ...response.data
+    };
   } catch (error) {
-    console.error('Error fetching admin dashboard:', error);
-    throw error;
+    console.error('Error in getAdminDashboard:', {
+      message: error.message,
+      response: error.response?.data,
+      status: error.response?.status,
+      url: error.config?.url
+    });
+    
+    // Return a consistent response structure even on error
+    return {
+      success: false,
+      message: error.response?.data?.message || error.message || 'Failed to load dashboard data',
+      data: {
+        stats: {
+          totalStudents: 0,
+          activeInstructors: 0,
+          totalCourses: 0,
+          totalRevenue: 0,
+          systemHealth: 0
+        },
+        systemStats: {},
+        recentUsers: [],
+        recentActivities: [],
+        analytics: {
+          userGrowth: [],
+          courseEngagement: []
+        }
+      }
+    };
   }
 };
 

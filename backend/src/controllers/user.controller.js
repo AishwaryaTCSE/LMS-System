@@ -1,10 +1,187 @@
-const User = require('../models/user.model');
-const { success, error } = require('../utils/response');
+const bcrypt = require('bcryptjs');
 const { Parser } = require('json2csv');
-const { validationResult } = require('express-validator');
 const ExcelJS = require('exceljs');
+const { validationResult } = require('express-validator');
+
+const User = require('../models/user.model');
+const Course = require('../models/course.model');
+const Enrollment = require('../models/enrollment.model');
+const { success, error } = require('../utils/response');
 
 const userController = {
+  // Create a new user (admin only)
+  createUser: async (req, res, next) => {
+    try {
+      const { firstName, lastName, email, password, role, phone, isActive = true } = req.body;
+
+      // Validate required fields
+      if (!firstName || !lastName || !email || !password || !role) {
+        return error(res, { message: 'All fields are required' }, 400);
+      }
+
+      // Check if user already exists
+      const existingUser = await User.findOne({ email });
+      if (existingUser) {
+        return error(res, { message: 'User already exists with this email' }, 400);
+      }
+
+      // Hash password
+      const salt = await bcrypt.genSalt(10);
+      const hashedPassword = await bcrypt.hash(password, salt);
+
+      // Create new user
+      const user = new User({
+        firstName,
+        lastName,
+        email,
+        password: hashedPassword,
+        role,
+        phone,
+        isActive,
+        emailVerified: true
+      });
+
+      await user.save();
+
+      // Remove password from response
+      const { password: _, ...userData } = user.toObject();
+      
+      success(res, { message: 'User created successfully', user: userData }, 201);
+    } catch (err) {
+      console.error('Create User Error:', err);
+      next(err);
+    }
+  },
+
+  // Update user
+  updateUser: async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const { firstName, lastName, email, role, phone, isActive } = req.body;
+
+      // Find user by ID
+      let user = await User.findById(id);
+      if (!user) {
+        return error(res, { message: 'User not found' }, 404);
+      }
+
+      // Update fields if provided
+      if (firstName) user.firstName = firstName;
+      if (lastName) user.lastName = lastName;
+      if (email && email !== user.email) {
+        const emailExists = await User.findOne({ email });
+        if (emailExists) {
+          return error(res, { message: 'Email already in use' }, 400);
+        }
+        user.email = email;
+      }
+      if (role) user.role = role;
+      if (phone !== undefined) user.phone = phone;
+      if (isActive !== undefined) user.isActive = isActive;
+
+      // Save updated user
+      await user.save();
+
+      // Remove password from response
+      const { password: _, ...userData } = user.toObject();
+      
+      success(res, { message: 'User updated successfully', user: userData });
+    } catch (err) {
+      console.error('Update User Error:', err);
+      next(err);
+    }
+  },
+
+  // Delete user
+  deleteUser: async (req, res, next) => {
+    try {
+      const { id } = req.params;
+
+      // Prevent deleting own account
+      if (req.user._id.toString() === id) {
+        return error(res, { message: 'You cannot delete your own account' }, 400);
+      }
+
+      const user = await User.findByIdAndDelete(id);
+      
+      if (!user) {
+        return error(res, { message: 'User not found' }, 404);
+      }
+
+      success(res, { message: 'User deleted successfully' });
+    } catch (err) {
+      console.error('Delete User Error:', err);
+      next(err);
+    }
+  },
+
+  // Get all users with filters and sorting
+  getAllUsersWithFilters: async (req, res, next) => {
+    try {
+      const { page = 1, limit = 10, role, status, search, sortBy = 'createdAt', sortOrder = 'desc', startDate, endDate } = req.query;
+      
+      // Build query
+      const query = {};
+      
+      // Filter by role
+      if (role) {
+        query.role = role;
+      }
+      
+      // Filter by status
+      if (status) {
+        query.isActive = status === 'active';
+      }
+      
+      // Search by name or email
+      if (search) {
+        query.$or = [
+          { firstName: { $regex: search, $options: 'i' } },
+          { lastName: { $regex: search, $options: 'i' } },
+          { email: { $regex: search, $options: 'i' } }
+        ];
+      }
+      
+      // Date range filter
+      if (startDate || endDate) {
+        query.createdAt = {};
+        if (startDate) query.createdAt.$gte = new Date(startDate);
+        if (endDate) query.createdAt.$lte = new Date(endDate);
+      }
+      
+      // Execute query with pagination
+      const users = await User.find(query)
+        .select('-password -__v')
+        .sort({ [sortBy]: sortOrder === 'asc' ? 1 : -1 })
+        .limit(parseInt(limit))
+        .skip((parseInt(page) - 1) * parseInt(limit))
+        .lean();
+      
+      // Get total count for pagination
+      const total = await User.countDocuments(query);
+      
+      // Map roles to ensure consistency
+      const mappedUsers = users.map(user => ({
+        ...user,
+        role: user.role === 'teacher' ? 'instructor' : user.role
+      }));
+      
+      res.status(200).json({
+        success: true,
+        users: mappedUsers,
+        pagination: {
+          total,
+          page: parseInt(page),
+          pages: Math.ceil(total / limit),
+          limit: parseInt(limit)
+        }
+      });
+    } catch (err) {
+      console.error('Get Users Error:', err);
+      next(err);
+    }
+  },
+
   // Update user profile
   updateProfile: async (req, res, next) => {
     try {
@@ -75,20 +252,6 @@ const userController = {
       success(res, { id: _id, name, email, role, settings });
     } catch (err) {
       console.error('Get Profile Error:', err);
-      next(err);
-    }
-  },
-
-  getAllUsers: async (req, res, next) => {
-    try {
-      if (req.user.role !== 'admin') {
-        return res.status(403).json({ success: false, message: 'Access denied' });
-      }
-
-      const users = await User.find().select('-password');
-      success(res, users);
-    } catch (err) {
-      console.error('Get All Users Error:', err);
       next(err);
     }
   },
@@ -259,47 +422,6 @@ const userController = {
     }
   },
 
-  // Update user
-  updateUser: async (req, res, next) => {
-    try {
-      if (req.user.role !== 'admin') {
-        return res.status(403).json({ success: false, message: 'Access denied' });
-      }
-      const { id } = req.params;
-      const update = {};
-      const allowed = ['firstName', 'lastName', 'email', 'phone', 'role', 'isActive', 'dateOfBirth'];
-      allowed.forEach((key) => {
-        if (req.body[key] !== undefined) update[key] = req.body[key];
-      });
-
-      const user = await User.findByIdAndUpdate(id, { $set: update }, { new: true }).select('-password');
-      if (!user) return res.status(404).json({ success: false, message: 'User not found' });
-      success(res, user);
-    } catch (err) {
-      console.error('Update User Error:', err);
-      next(err);
-    }
-  },
-
-  // Delete user
-  deleteUser: async (req, res, next) => {
-    try {
-      if (req.user.role !== 'admin') {
-        return res.status(403).json({ success: false, message: 'Access denied' });
-      }
-      const { id } = req.params;
-      if (id === req.user._id.toString()) {
-        return res.status(400).json({ success: false, message: 'Cannot delete your own account' });
-      }
-      const user = await User.findByIdAndDelete(id);
-      if (!user) return res.status(404).json({ success: false, message: 'User not found' });
-      success(res, { message: 'User deleted successfully' });
-    } catch (err) {
-      console.error('Delete User Error:', err);
-      next(err);
-    }
-  },
-
   // Bulk update users
   bulkUpdateUsers: async (req, res, next) => {
     const errors = validationResult(req);
@@ -404,13 +526,141 @@ const userController = {
     }
   },
 
-  // Get all users with filters and sorting
-  getAllUsersWithFilters: async (req, res, next) => {
+  // List students for an instructor (students enrolled in instructor's courses)
+  listInstructorStudents: async (req, res, next) => {
+    try {
+      const { page = 1, limit = 10, search = '', status } = req.query;
+      const skip = (parseInt(page) - 1) * parseInt(limit);
+      
+      // Find all courses taught by this instructor
+      const instructorCourses = await Course.find({ instructor: req.user.id }).select('_id');
+      const courseIds = instructorCourses.map(course => course._id);
+      
+      // Find all enrollments for these courses
+      const enrollments = await Enrollment.find({ 
+        course: { $in: courseIds },
+        status: 'enrolled'
+      }).select('student');
+      
+      const studentIds = [...new Set(enrollments.map(e => e.student))];
+      
+      if (studentIds.length === 0) {
+        return res.status(200).json({
+          success: true,
+          count: 0,
+          pagination: {
+            total: 0,
+            pages: 0,
+            page: parseInt(page),
+            limit: parseInt(limit)
+          },
+          data: []
+        });
+      }
+      
+      // Build query for students
+      const query = { 
+        _id: { $in: studentIds },
+        role: 'student'
+      };
+      
+      // Add search term
+      if (search) {
+        const searchRegex = new RegExp(search, 'i');
+        query.$or = [
+          { firstName: searchRegex },
+          { lastName: searchRegex },
+          { email: searchRegex }
+        ];
+      }
+      
+      // Add status filter
+      if (status && ['active', 'inactive'].includes(status)) {
+        query.isActive = status === 'active';
+      }
+      
+      // Get total count
+      const total = await User.countDocuments(query);
+      
+      // Get paginated results
+      const students = await User.find(query)
+        .select('-password -resetPasswordToken -resetPasswordExpire')
+        .skip(skip)
+        .limit(parseInt(limit))
+        .sort({ createdAt: -1 });
+      
+      res.status(200).json({
+        success: true,
+        count: students.length,
+        pagination: {
+          total,
+          pages: Math.ceil(total / parseInt(limit)),
+          page: parseInt(page),
+          limit: parseInt(limit)
+        },
+        data: students
+      });
+      
+    } catch (error) {
+      console.error('Error listing instructor students:', error);
+      next(error);
+    }
+  },
+
+  // Get a specific student for an instructor
+  getInstructorStudent: async (req, res, next) => {
+    try {
+      // Find the student
+      const student = await User.findOne({
+        _id: req.params.id,
+        role: 'student'
+      }).select('-password -resetPasswordToken -resetPasswordExpire');
+
+      if (!student) {
+        return res.status(404).json({
+          success: false,
+          message: 'Student not found'
+        });
+      }
+
+      // Verify the student is enrolled in at least one of the instructor's courses
+      const instructorCourses = await Course.find({ 
+        instructor: req.user.id 
+      }).select('_id');
+      
+      const courseIds = instructorCourses.map(course => course._id);
+      
+      const enrollment = await Enrollment.findOne({
+        student: student._id,
+        course: { $in: courseIds },
+        status: 'enrolled'
+      });
+
+      if (!enrollment) {
+        return res.status(403).json({
+          success: false,
+          message: 'You are not authorized to view this student'
+        });
+      }
+
+      res.status(200).json({
+        success: true,
+        data: student
+      });
+
+    } catch (error) {
+      console.error('Error getting instructor student:', error);
+      next(error);
+    }
+  },
+
+  // List all users with filters and pagination
+  listUsers: async (req, res, next) => {
     try {
       const {
-        q = '',
-        status = 'all',
-        role = '',
+        q,
+        status,
+        role,
         page = 1,
         limit = 20,
         sortBy = 'createdAt',
@@ -688,46 +938,46 @@ const userController = {
         userGrowth
       });
 
-    } catch (err) {
-      console.error('Get User Stats Error:', err);
-      next(err);
-    }
-  }
+} catch (err) {
+  console.error('Get User Stats Error:', err);
+  next(err);
+}
+},
+
+// Student grades and events
+getMyGrades: async (req, res, next) => {
+try {
+  const studentId = req.user._id;
+  const gradebooks = await Gradebook.find({ studentId }).populate('courseId', 'title');
+  res.json({ success: true, data: gradebooks });
+} catch (err) {
+  next(err);
+}
+},
+
+getCourseGrades: async (req, res, next) => {
+try {
+  const studentId = req.user._id;
+  const { courseId } = req.params;
+  const gradebook = await Gradebook.findOne({ studentId, courseId }).populate('courseId', 'title');
+  if (!gradebook) return res.json({ success: true, data: null });
+  res.json({ success: true, data: gradebook });
+} catch (err) {
+  next(err);
+}
+},
+
+getMyEvents: async (req, res, next) => {
+try {
+  // Minimal implementation: return empty array or user-specific events if stored
+  // If later an Event model is added, this should be updated to fetch actual events.
+  res.json({ success: true, data: [] });
+} catch (err) {
+  next(err);
+}
+}
 };
 
-module.exports = userController;
-
-// Additional student-facing endpoints expected by student.routes
 const Gradebook = require('../models/gradebook.model');
 
-exports.getMyGrades = async (req, res, next) => {
-  try {
-    const studentId = req.user._id;
-    const gradebooks = await Gradebook.find({ studentId }).populate('courseId', 'title');
-    res.json({ success: true, data: gradebooks });
-  } catch (err) {
-    next(err);
-  }
-};
-
-exports.getCourseGrades = async (req, res, next) => {
-  try {
-    const studentId = req.user._id;
-    const { courseId } = req.params;
-    const gradebook = await Gradebook.findOne({ studentId, courseId }).populate('courseId', 'title');
-    if (!gradebook) return res.json({ success: true, data: null });
-    res.json({ success: true, data: gradebook });
-  } catch (err) {
-    next(err);
-  }
-};
-
-exports.getMyEvents = async (req, res, next) => {
-  try {
-    // Minimal implementation: return empty array or user-specific events if stored
-    // If later an Event model is added, this should be updated to fetch actual events.
-    res.json({ success: true, data: [] });
-  } catch (err) {
-    next(err);
-  }
-};
+module.exports = userController;

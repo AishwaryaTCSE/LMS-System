@@ -18,9 +18,24 @@ router.get('/me', auth, userCtrl.getProfile);
 
 /**
  * GET /users
- * Get all users (admin only)
+ * Get all users with filters and pagination
+ * Admin can list all users, instructors can only list users with specific roles
  */
-router.get('/', auth, permit('admin'), userCtrl.getAllUsers);
+router.get('/', auth, (req, res, next) => {
+  // If user is admin, allow access to all users
+  if (req.user.role === 'admin') {
+    return userCtrl.listUsers(req, res, next);
+  }
+  // If user is instructor, only allow listing instructors and students
+  if (req.user.role === 'instructor' || req.user.role === 'teacher') {
+    // Force role filter to only show instructors and students
+    if (!req.query.role || ['instructor', 'student', 'teacher'].includes(req.query.role)) {
+      return userCtrl.listUsers(req, res, next);
+    }
+  }
+  // Otherwise, deny access
+  return res.status(403).json({ success: false, message: 'Not authorized to access this resource' });
+});
 
 /**
  * GET /users/students

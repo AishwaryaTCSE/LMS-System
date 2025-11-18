@@ -170,21 +170,24 @@ const analyticsController = {
                 return res.status(403).json({ success: false, message: 'Access denied' });
             }
 
-            const User = require('../models/user.model');
-            const Course = require('../models/course.model');
-
-            const report = {
-                generatedAt: new Date(),
-                summary: {
-                    totalUsers: await User.countDocuments(),
-                    totalStudents: await User.countDocuments({ role: 'student' }),
-                    totalInstructors: await User.countDocuments({ role: { $in: ['instructor', 'teacher'] } }),
-                    totalCourses: await Course.countDocuments(),
-                    activeCourses: await Course.countDocuments({ students: { $exists: true, $ne: [] } })
+            try {
+                const analyticsService = require('../services/analytics.service');
+                const report = await analyticsService.generateReport();
+                
+                if (report.error) {
+                    throw new Error(report.error);
                 }
-            };
 
-            success(res, report);
+                // The success helper will wrap the data in { success: true, data: ... }
+                success(res, report.data || {});
+            } catch (err) {
+                console.error('Error in generateReport controller:', err);
+                res.status(500).json({
+                    success: false,
+                    message: 'Failed to generate report',
+                    error: err.message
+                });
+            }
         } catch (err) {
             console.error('Generate Report Error:', err);
             next(err);
