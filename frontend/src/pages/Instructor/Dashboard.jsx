@@ -63,9 +63,7 @@ const DrawerHeader = styled('div')(({ theme }) => ({
 
 const menuItems = [
   { text: 'Dashboard', icon: <DashboardIcon />, path: '/instructor' },
-  { text: 'Courses', icon: <CoursesIcon />, path: '/instructor/courses' },
-  { text: 'Assignments', icon: <AssignmentsIcon />, path: '/instructor/assignments' },
-  { text: 'Quizzes', icon: <QuizIcon />, path: '/instructor/quizzes' },
+  { text: 'My Courses', icon: <CoursesIcon />, path: '/instructor/courses' },
   { text: 'Gradebook', icon: <GradebookIcon />, path: '/instructor/gradebook' },
   { text: 'Students', icon: <StudentsIcon />, path: '/instructor/students' },
   { text: 'Analytics', icon: <AnalyticsIcon />, path: '/instructor/analytics' },
@@ -453,7 +451,16 @@ export default function InstructorDashboard() {
                     variant="outlined" 
                     color="primary" 
                     startIcon={<AssignmentsIcon />}
-                    onClick={() => navigate('/instructor/assignments/new')}
+                    onClick={() => {
+                      // Navigate to courses page first to select a course
+                      navigate('/instructor/courses');
+                      // Show a message to guide the user
+                      setSnackbar({
+                        open: true,
+                        message: 'Please select a course to add an assignment',
+                        severity: 'info'
+                      });
+                    }}
                     sx={{ mb: 2 }}
                   >
                     Add Assignment

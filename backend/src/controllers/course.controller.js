@@ -217,10 +217,20 @@ exports.exportCourses = async (req, res, next) => {
 // Get instructor's courses
 exports.getInstructorCourses = async (req, res, next) => {
   try {
-    const courses = await Course.find({ instructor: req.user._id })
-      .populate('students', 'name email avatar')
-      .populate('subjects', 'name code')
-      .sort({ createdAt: -1 });
+    console.log('Fetching courses for instructor:', req.user._id);
+    
+    // Only populate fields that exist in the schema
+    const courses = await Course.find({ 
+      $or: [
+        { instructor: req.user._id },
+        { instructor: req.user._id.toString() }
+      ]
+    })
+    .populate('students', 'name email avatar')
+    .populate('instructor', 'name email')
+    .sort({ createdAt: -1 });
+    
+    console.log(`Found ${courses.length} courses for instructor`);
     
     return new SuccessResponse(
       courses,

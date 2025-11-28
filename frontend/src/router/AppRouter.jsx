@@ -161,10 +161,94 @@ const AppRouter = () => {
           <Route path="/courses/edit/:courseId" element={<CourseForm />} />
           <Route path="/courses/:courseId" element={<CourseDetail />} />
 
-          <Route path="/courses/:courseId/assignments" element={<AssignmentList />} />
-          <Route path="/courses/:courseId/assignments/new" element={<AssignmentForm />} />
-          <Route path="/assignments/:assignmentId/edit" element={<AssignmentForm />} />
-          <Route path="/assignments/:assignmentId" element={<AssignmentDetail />} />
+          {/* All assignment access must be through course context */}
+          {/* Redirect any direct access to assignments to the courses page */}
+          <Route 
+            path="/assignments" 
+            element={
+              isAuthenticated ? (
+                <Navigate to={
+                  isStudent ? 
+                    '/student/courses' : 
+                    isInstructor ? 
+                      '/instructor/courses' : 
+                      '/admin/courses'
+                } replace />
+              ) : (
+                <Navigate to="/login" state={{ from: '/courses' }} replace />
+              )
+            } 
+          />
+          
+          {/* Student assignments route - redirect to their courses */}
+          <Route 
+            path="/student/assignments" 
+            element={
+              isStudent ? (
+                <Navigate to="/student/courses" replace />
+              ) : (
+                <Navigate to={
+                  isInstructor ? 
+                    '/instructor/courses' : 
+                    isAdmin ? 
+                      '/admin/courses' : 
+                      '/courses'
+                } replace />
+              )
+            } 
+          />
+          
+          {/* Course-specific assignment routes */}
+          <Route 
+            path="/courses/:courseId/assignments" 
+            element={<AssignmentList />} 
+          />
+          <Route 
+            path="/courses/:courseId/assignments/new" 
+            element={<AssignmentForm />} 
+          />
+          <Route 
+            path="/courses/:courseId/assignments/:assignmentId/edit" 
+            element={<AssignmentForm />} 
+          />
+          <Route 
+            path="/courses/:courseId/assignments/:assignmentId" 
+            element={<AssignmentDetail />} 
+          />
+          
+          {/* Redirect any direct assignment access to the course context */}
+          <Route 
+            path="/assignments/:assignmentId" 
+            element={
+              isAuthenticated ? (
+                <Navigate to={
+                  isStudent ? 
+                    '/student/courses' : 
+                    isInstructor ? 
+                      '/instructor/courses' : 
+                      '/admin/courses'
+                } replace />
+              ) : (
+                <Navigate to="/login" state={{ from: '/courses' }} replace />
+              )
+            } 
+          />
+          <Route 
+            path="/assignments/:assignmentId/edit" 
+            element={
+              isAuthenticated ? (
+                <Navigate to={
+                  isStudent ? 
+                    '/student/courses' : 
+                    isInstructor ? 
+                      '/instructor/courses' : 
+                      '/admin/courses'
+                } replace />
+              ) : (
+                <Navigate to="/login" state={{ from: '/courses' }} replace />
+              )
+            } 
+          />
 
           <Route path="/courses/:courseId/quizzes" element={<QuizList />} />
           <Route path="/quizzes/new" element={<QuizForm />} />

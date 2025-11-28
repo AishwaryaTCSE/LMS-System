@@ -53,7 +53,7 @@ const Settings = () => {
         <Typography variant="h4" gutterBottom>
           Account Settings
         </Typography>
-        
+
         {saveSuccess && (
           <Alert severity="success" sx={{ mb: 3 }}>
             Settings saved successfully!
@@ -68,7 +68,7 @@ const Settings = () => {
               </Typography>
               <Divider />
             </Grid>
-            
+
             <Grid item xs={12}>
               <FormControlLabel
                 control={

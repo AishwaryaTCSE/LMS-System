@@ -7,11 +7,32 @@ const MessageSchema = new mongoose.Schema({
     required: true,
     index: true
   },
+  fromRole: {
+    type: String,
+    enum: ['student', 'teacher', 'admin'],
+    required: true
+  },
   to: { 
     type: mongoose.Schema.Types.ObjectId, 
     ref: 'User', 
     required: true,
     index: true
+  },
+  toRole: {
+    type: String,
+    enum: ['student', 'teacher', 'admin'],
+    required: true
+  },
+  messageType: {
+    type: String,
+    enum: ['direct', 'course_related', 'admin_announcement', 'support'],
+    default: 'direct',
+    index: true
+  },
+  context: {
+    courseId: { type: mongoose.Schema.Types.ObjectId, ref: 'Course' },
+    subject: String,
+    priority: { type: String, enum: ['low', 'medium', 'high'], default: 'low' }
   },
   threadId: {
     type: String,

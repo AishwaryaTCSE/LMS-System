@@ -1,319 +1,760 @@
+// src/pages/Dashboard/StudentDashboard.jsx
 import React from 'react';
-import { FiHome, FiBookOpen, FiAward, FiCalendar, FiHelpCircle, FiSettings, FiLogOut, FiSearch, FiBell, FiMessageSquare, FiChevronRight, FiChevronDown, FiMenu } from 'react-icons/fi';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from 'react-query';
+import { format, parseISO, differenceInDays } from 'date-fns';
+import {
+  getStudentDashboard,
+  getStudentCourses,
+  getPendingAssignments,
+  getUpcomingQuizzes,
+  getAverageGrade,
+  getRecentActivities,
+  getUpcomingDeadlines
+} from '../../api/dashboardApi';
 
-const StudentDashboard = () => {
-  // Sample data
-  const courses = [
-    {
-      title: 'Web Design: From Figma to Web',
-      progress: 70,
-      stats: '15 | 6 | 3',
-      color: 'bg-blue-500'
-    },
-    {
-      title: 'HTML Basics',
-      progress: 50,
-      stats: '15 | 6 | 3',
-      color: 'bg-yellow-500'
-    },
-    {
-      title: 'Data with Python',
-      progress: 90,
-      stats: '15 | 6 | 3',
-      color: 'bg-green-500'
-    }
-  ];
+// Material-UI Imports
+import {
+  Box,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  Grid,
+  Typography,
+  useTheme,
+  useMediaQuery,
+  LinearProgress,
+  Avatar,
+  Divider,
+  List,
+  ListItem,
+  ListItemAvatar,
+  ListItemText,
+  ListItemSecondaryAction,
+  Chip,
+  CircularProgress,
+  Tooltip,
+  Fade,
+  Zoom,
+  Slide,
+  alpha,
+  styled
+} from '@mui/material';
 
-  const upcomingEvents = [
-    { date: '29 Sept', title: 'Practical theory', type: 'Assignments' },
-    { date: '29 Sept', title: 'Practical theory I', type: 'Test' },
-    { date: '29 Sept', title: 'Practical theory 2', type: 'Lessons' },
-  ];
+// Icons
+import {
+  Book as BookIcon,
+  Assignment as AssignmentIcon,
+  Quiz as QuizIcon,
+  Grade as GradeIcon,
+  Event as CalendarIcon,
+  School as SchoolIcon,
+  CheckCircle as CheckCircleIcon,
+  ArrowForward as ArrowForwardIcon,
+  EventAvailable as EventAvailableIcon,
+  AccessTime as AccessTimeIcon,
+  ErrorOutline as ErrorOutlineIcon,
+  HighlightOff as HighlightOffIcon,
+  Refresh as RefreshIcon
+} from '@mui/icons-material';
 
-  const sidebarItems = [
-    { name: 'Dashboard', icon: <FiHome className="w-5 h-5" />, active: true },
-    { name: 'Courses', icon: <FiBookOpen className="w-5 h-5" />, active: false },
-    { name: 'Grades', icon: <FiAward className="w-5 h-5" />, active: false },
-    { name: 'Calendar', icon: <FiCalendar className="w-5 h-5" />, active: false },
-    { name: 'Help', icon: <FiHelpCircle className="w-5 h-5" />, active: false },
-  ];
+// Styled components
+const StyledCard = styled(Card)(({ theme }) => ({
+  height: '100%',
+  display: 'flex',
+  flexDirection: 'column',
+  transition: 'all 0.3s ease',
+  borderRadius: theme.shape.borderRadius * 2,
+  boxShadow: theme.shadows[2],
+  '&:hover': {
+    transform: 'translateY(-4px)',
+    boxShadow: theme.shadows[8],
+  },
+  position: 'relative',
+  overflow: 'visible',
+  '&::after': {
+    content: '""',
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 4,
+    background: `linear-gradient(90deg, ${theme.palette.primary.main}, ${theme.palette.secondary.main})`,
+    borderTopLeftRadius: theme.shape.borderRadius * 2,
+    borderTopRightRadius: theme.shape.borderRadius * 2,
+  },
+}));
 
-  const bottomItems = [
-    { name: 'Settings', icon: <FiSettings className="w-5 h-5" /> },
-    { name: 'Logout', icon: <FiLogOut className="w-5 h-5" /> },
-  ];
+const StatCard = ({ title, value, icon: Icon, color = 'primary', progress, onClick, sx = {} }) => {
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
   return (
-    <div className="flex h-screen bg-gray-100">
-      {/* Sidebar */}
-      <div className="fixed inset-y-0 left-0 w-64 bg-white shadow-lg z-20">
-        <div className="flex items-center justify-between h-16 px-6 border-b border-gray-200">
-          <div className="flex items-center">
-            <div className="w-8 h-8 bg-blue-600 rounded-md flex items-center justify-center text-white font-bold">Q</div>
-            <span className="ml-2 text-xl font-bold text-gray-800">Quyl<span className="text-blue-600">.</span></span>
-          </div>
-          <button className="md:hidden text-gray-500 focus:outline-none">
-            <FiMenu className="w-6 h-6" />
-          </button>
-        </div>
-        
-        <nav className="mt-6 px-4 h-[calc(100%-4rem)] flex flex-col">
-          <ul className="space-y-1">
-            {sidebarItems.map((item, index) => (
-              <li key={index}>
-                <a 
-                  href="#" 
-                  className={`flex items-center px-4 py-3 text-sm font-medium rounded-lg ${
-                    item.active ? 'bg-blue-50 text-blue-600' : 'text-gray-600 hover:bg-gray-100'
-                  }`}
-                >
-                  <span className="mr-3">{item.icon}</span>
-                  {item.name}
-                </a>
-              </li>
-            ))}
-          </ul>
-          
-          <div className="mt-auto mb-6">
-            <h3 className="px-4 text-xs font-semibold text-gray-500 uppercase tracking-wider mb-4">Account</h3>
-            <ul className="space-y-1">
-              {bottomItems.map((item, index) => (
-                <li key={index}>
-                  <a 
-                    href="#" 
-                    className="flex items-center px-4 py-3 text-sm font-medium text-gray-600 rounded-lg hover:bg-gray-100"
-                  >
-                    <span className="mr-3">{item.icon}</span>
-                    {item.name}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </nav>
-      </div>
-
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col overflow-hidden md:ml-64">
-        {/* Top Navigation */}
-        <header className="bg-white shadow-sm z-10">
-          <div className="flex items-center justify-between h-16 px-6">
-            <div className="flex items-center">
-              <h1 className="text-lg font-bold text-gray-800">Dashboard</h1>
-            </div>
-            
-            <div className="flex-1 max-w-2xl mx-4">
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <FiSearch className="h-5 w-5 text-gray-400" />
-                </div>
-                <input
-                  type="text"
-                  className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="Search here..."
+    <StyledCard 
+      elevation={2} 
+      onClick={onClick}
+      sx={{
+        cursor: onClick ? 'pointer' : 'default',
+        '&:hover': {
+          transform: onClick ? 'translateY(-8px)' : 'none',
+        },
+        ...sx
+      }}
+    >
+      <CardContent sx={{ flexGrow: 1, p: isMobile ? 2 : 3 }}>
+        <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
+          <Box>
+            <Typography variant="subtitle2" color="textSecondary" gutterBottom>
+              {title}
+            </Typography>
+            <Box display="flex" alignItems="center">
+              <Typography variant="h4" component="div" sx={{ fontWeight: 600, mr: 1 }}>
+                {value}
+              </Typography>
+              {progress !== undefined && (
+                <Chip 
+                  label={`${progress}%`} 
+                  size="small" 
+                  color={progress > 70 ? 'success' : progress > 40 ? 'warning' : 'error'}
+                  sx={{ height: 20, fontSize: '0.7rem', fontWeight: 600 }}
                 />
-              </div>
-            </div>
-            
-            <div className="flex items-center space-x-4">
-              <button className="p-2 text-gray-600 hover:bg-gray-100 rounded-full">
-                <FiBell className="h-5 w-5" />
-              </button>
-              <button className="p-2 text-gray-600 hover:bg-gray-100 rounded-full">
-                <FiMessageSquare className="h-5 w-5" />
-              </button>
-              
-              <div className="flex items-center ml-2 cursor-pointer">
-                <div className="h-9 w-9 rounded-full bg-blue-500 flex items-center justify-center text-white font-semibold">
-                  DP
-                </div>
-                <span className="ml-2 text-sm font-medium text-gray-700 hidden md:inline">
-                  Dipu Paul
-                </span>
-                <FiChevronDown className="ml-1 text-gray-500 hidden md:block" />
-              </div>
-            </div>
-          </div>
-        </header>
+              )}
+            </Box>
+          </Box>
+          <Box
+            sx={{
+              backgroundColor: alpha(theme.palette[color].main, 0.1),
+              borderRadius: '12px',
+              width: 48,
+              height: 48,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: theme.palette[color].main,
+            }}
+          >
+            <Icon fontSize="medium" />
+          </Box>
+        </Box>
+        {progress !== undefined && (
+          <LinearProgress 
+            variant="determinate" 
+            value={progress} 
+            color={progress > 70 ? 'success' : progress > 40 ? 'warning' : 'error'}
+            sx={{ height: 6, borderRadius: 3, mt: 2 }}
+          />
+        )}
+      </CardContent>
+    </StyledCard>
+  );
+};
 
-        {/* Main Content */}
-        <main className="flex-1 overflow-y-auto bg-gray-50 p-6">
-          <div className="container mx-auto">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Left Column - 2/3 width on large screens */}
-              <div className="lg:col-span-2 space-y-6">
-                {/* Course Card */}
-                <div className="bg-white rounded-2xl shadow-sm p-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6">
-                    <h2 className="text-lg font-bold text-gray-900">The Name of the course</h2>
-                    <button className="mt-3 sm:mt-0 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-                      Resume
-                      <FiChevronRight className="ml-2 h-5 w-5" />
-                    </button>
-                  </div>
-                  
-                  <h3 className="text-sm font-semibold text-gray-700 mb-4">Status</h3>
-                  
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="bg-white border border-gray-100 rounded-xl p-4 shadow-sm">
-                      <div className="flex flex-col items-center">
-                        <div className="relative w-20 h-20 mb-2">
-                          <svg className="w-full h-full" viewBox="0 0 36 36">
-                            <path
-                              d="M18 2.0845
-                                a 15.9155 15.9155 0 0 1 0 31.831
-                                a 15.9155 15.9155 0 0 1 0 -31.831"
-                              fill="none"
-                              stroke="#E5E7EB"
-                              strokeWidth="3"
-                            />
-                            <path
-                              d="M18 2.0845
-                                a 15.9155 15.9155 0 0 1 0 31.831
-                                a 15.9155 15.9155 0 0 1 0 -31.831"
-                              fill="none"
-                              stroke="#3B82F6"
-                              strokeWidth="3"
-                              strokeDasharray="56, 100"
-                            />
-                            <text x="18" y="20.35" className="text-sm font-semibold text-center" textAnchor="middle" fill="#111827">56%</text>
-                          </svg>
-                                stroke="#E5E7EB"
-                                strokeWidth="3"
-                                strokeDasharray={`${item.progress}, 100`}
-                                strokeLinecap="round"
-                                transform="rotate(-90 18 18)"
+const ActivityItem = ({ type, title, description, date, course, isNew = false }) => {
+  const theme = useTheme();
+  const getIcon = () => {
+    switch (type) {
+      case 'assignment':
+        return <AssignmentIcon color="primary" />;
+      case 'quiz':
+        return <QuizIcon color="secondary" />;
+      case 'announcement':
+        return <CalendarIcon color="info" />;
+      case 'grade':
+        return <GradeIcon color="success" />;
+      default:
+        return <EventAvailableIcon color="action" />;
+    }
+  };
+
+  return (
+    <Fade in={true}>
+      <ListItem 
+        alignItems="flex-start" 
+        sx={{
+          mb: 1,
+          borderRadius: 2,
+          bgcolor: isNew ? alpha(theme.palette.primary.light, 0.05) : 'transparent',
+          borderLeft: `3px solid ${isNew ? theme.palette.primary.main : 'transparent'}`,
+          transition: 'all 0.2s',
+          '&:hover': {
+            bgcolor: theme.palette.action.hover,
+          },
+        }}
+      >
+        <ListItemAvatar>
+          <Avatar sx={{ bgcolor: 'transparent' }}>
+            {getIcon()}
+          </Avatar>
+        </ListItemAvatar>
+        <ListItemText
+          primary={
+            <Box display="flex" alignItems="center">
+              <Typography variant="subtitle1" component="span" sx={{ fontWeight: 600 }}>
+                {title}
+              </Typography>
+              {isNew && (
+                <Chip 
+                  label="New" 
+                  size="small" 
+                  color="primary" 
+                  sx={{ ml: 1, height: 18, fontSize: '0.6rem' }} 
+                />
+              )}
+            </Box>
+          }
+          secondary={
+            <>
+              <Typography component="span" variant="body2" color="text.primary">
+                {description}
+              </Typography>
+              <br />
+              <Box display="flex" alignItems="center" mt={0.5}>
+                <Typography variant="caption" color="textSecondary" sx={{ display: 'flex', alignItems: 'center' }}>
+                  <SchoolIcon fontSize="inherit" sx={{ mr: 0.5 }} />
+                  {course}
+                </Typography>
+                <Typography variant="caption" color="textSecondary" sx={{ mx: 1 }}>•</Typography>
+                <Typography variant="caption" color="textSecondary">
+                  {format(parseISO(date), 'MMM d, yyyy h:mm a')}
+                </Typography>
+              </Box>
+            </>
+          }
+        />
+      </ListItem>
+    </Fade>
+  );
+};
+
+const DeadlineItem = ({ title, type, dueDate, course }) => {
+  const theme = useTheme();
+  const daysLeft = differenceInDays(parseISO(dueDate), new Date());
+  
+  const getStatusProps = () => {
+    if (daysLeft < 0) {
+      return {
+        color: 'error',
+        icon: <HighlightOffIcon fontSize="small" />,
+        label: 'Overdue',
+      };
+    } else if (daysLeft === 0) {
+      return {
+        color: 'warning',
+        icon: <AccessTimeIcon fontSize="small" />,
+        label: 'Due today',
+      };
+    } else if (daysLeft <= 3) {
+      return {
+        color: 'warning',
+        icon: <AccessTimeIcon fontSize="small" />,
+        label: `Due in ${daysLeft} day${daysLeft > 1 ? 's' : ''}`,
+      };
+    } else {
+      return {
+        color: 'primary',
+        icon: <EventAvailableIcon fontSize="small" />,
+        label: `Due in ${daysLeft} days`,
+      };
+    }
+  };
+
+  const status = getStatusProps();
+
+  return (
+    <Slide direction="up" in={true} timeout={500}>
+      <ListItem 
+        sx={{
+          mb: 1,
+          borderRadius: 2,
+          bgcolor: theme.palette.background.paper,
+          boxShadow: theme.shadows[1],
+          '&:hover': {
+            boxShadow: theme.shadows[4],
+          },
+          transition: 'all 0.2s',
+        }}
+      >
+        <ListItemAvatar>
+          <Avatar sx={{ bgcolor: theme.palette[status.color].light, color: theme.palette[status.color].dark }}>
+            {status.icon}
+          </Avatar>
+        </ListItemAvatar>
+        <ListItemText
+          primary={
+            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+              {title}
+            </Typography>
+          }
+          secondary={
+            <Box display="flex" alignItems="center" flexWrap="wrap">
+              <Chip 
+                label={type === 'assignment' ? 'Assignment' : 'Quiz'} 
+                size="small" 
+                variant="outlined"
+                sx={{ 
+                  mr: 1, 
+                  mb: 0.5,
+                  fontSize: '0.65rem',
+                  height: 20,
+                  borderColor: theme.palette[type === 'assignment' ? 'primary' : 'secondary'].main,
+                  color: theme.palette[type === 'assignment' ? 'primary' : 'secondary'].main,
+                  '& .MuiChip-label': {
+                    px: 1,
+                  },
+                }}
+              />
+              <Typography variant="caption" color="textSecondary" sx={{ display: 'flex', alignItems: 'center' }}>
+                <SchoolIcon fontSize="inherit" sx={{ mr: 0.5 }} />
+                {course}
+              </Typography>
+              <Typography variant="caption" color="textSecondary" sx={{ mx: 1 }}>•</Typography>
+              <Typography variant="caption" color={status.color} sx={{ fontWeight: 600 }}>
+                {status.label}
+              </Typography>
+            </Box>
+          }
+        />
+        <ListItemSecondaryAction>
+          <Tooltip title={format(parseISO(dueDate), 'MMM d, yyyy h:mm a')}>
+            <Chip
+              label={format(parseISO(dueDate), 'MMM d')}
+              size="small"
+              variant="outlined"
+              sx={{
+                borderColor: theme.palette.divider,
+                '& .MuiChip-label': {
+                  px: 1,
+                  fontSize: '0.7rem',
+                },
+              }}
+            />
+          </Tooltip>
+        </ListItemSecondaryAction>
+      </ListItem>
+    </Slide>
+  );
+};
+
+const StudentDashboard = () => {
+  const theme = useTheme();
+  const navigate = useNavigate();
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+
+  // Fetch all data using React Query
+  const {
+    data: dashboardData,
+    isLoading: isDashboardLoading,
+  } = useQuery('studentDashboard', getStudentDashboard);
+
+  const {
+    data: courses = [],
+    isLoading: isCoursesLoading,
+  } = useQuery('studentCourses', getStudentCourses);
+
+  const {
+    data: pendingAssignments = [],
+    isLoading: isAssignmentsLoading,
+  } = useQuery('pendingAssignments', getPendingAssignments);
+
+  const {
+    data: upcomingQuizzes = [],
+    isLoading: isQuizzesLoading,
+  } = useQuery('upcomingQuizzes', getUpcomingQuizzes);
+
+  const {
+    data: averageGrade = { averageGrade: 'N/A', numericGrade: 0 },
+    isLoading: isGradeLoading,
+  } = useQuery('averageGrade', getAverageGrade);
+
+  const {
+    data: recentActivities = [],
+    isLoading: isActivitiesLoading,
+  } = useQuery('recentActivities', () => getRecentActivities(5));
+
+  const {
+    data: upcomingDeadlines = [],
+    isLoading: isDeadlinesLoading,
+  } = useQuery('upcomingDeadlines', getUpcomingDeadlines);
+
+  const isLoading = isDashboardLoading || isCoursesLoading || isAssignmentsLoading || 
+                   isQuizzesLoading || isGradeLoading || isActivitiesLoading || isDeadlinesLoading;
+
+  // Calculate progress for courses
+  const getCourseProgress = (courseId) => {
+    // This is a simplified example - you would typically get this from the API
+    return Math.floor(Math.random() * 100);
+  };
+
+  // Handle navigation
+  const handleNavigate = (path) => {
+    navigate(path);
+  };
+
+  // Render loading state
+  if (isLoading) {
+    return (
+      <Box
+        display="flex"
+        justifyContent="center"
+        alignItems="center"
+        minHeight="60vh"
+        flexDirection="column"
+      >
+        <CircularProgress size={60} thickness={4} />
+        <Typography variant="h6" color="textSecondary" sx={{ mt: 2 }}>
+          Loading your dashboard...
+        </Typography>
+      </Box>
+    );
+  }
+
+  // Render error state
+  if (dashboardData?.error) {
+    return (
+      <Box
+        display="flex"
+        justifyContent="center"
+        alignItems="center"
+        minHeight="60vh"
+        flexDirection="column"
+        textAlign="center"
+        p={3}
+      >
+        <ErrorOutlineIcon color="error" style={{ fontSize: 60, marginBottom: 16 }} />
+        <Typography variant="h5" gutterBottom>
+          Oops! Something went wrong
+        </Typography>
+        <Typography color="textSecondary" paragraph>
+          {dashboardData.error.message || 'Failed to load dashboard data. Please try again later.'}
+        </Typography>
+        <Button
+          variant="contained"
+          color="primary"
+          onClick={() => window.location.reload()}
+          startIcon={<RefreshIcon />}
+        >
+          Retry
+        </Button>
+      </Box>
+    );
+  }
+
+  // Extract data from dashboard response
+  const stats = dashboardData?.stats || {};
+  const { 
+    totalCourses = 0, 
+    pendingAssignments: pendingCount = 0, 
+    averageGrade: avgGrade = 'N/A', 
+    upcomingQuizzes: quizCount = 0 
+  } = stats;
+
+  return (
+    <Box sx={{ flexGrow: 1, p: isMobile ? 2 : 3 }}>
+      {/* Stats Cards */}
+      <Grid container spacing={3} sx={{ mb: 4 }}>
+        <Grid item xs={12} sm={6} md={3}>
+          <StatCard 
+            title="My Courses" 
+            value={totalCourses} 
+            icon={BookIcon} 
+            color="primary"
+            onClick={() => handleNavigate('/student/courses')}
+            sx={{ '&:hover': { transform: 'translateY(-8px)' } }}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6} md={3}>
+          <StatCard 
+            title="Pending Assignments" 
+            value={pendingCount} 
+            icon={AssignmentIcon} 
+            color="warning"
+            onClick={() => handleNavigate('/student/assignments')}
+            sx={{ '&:hover': { transform: 'translateY(-8px)' } }}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6} md={3}>
+          <StatCard 
+            title="Average Grade" 
+            value={avgGrade} 
+            icon={GradeIcon} 
+            color="success"
+            progress={averageGrade.numericGrade || 0}
+            onClick={() => handleNavigate('/student/grades')}
+            sx={{ '&:hover': { transform: 'translateY(-8px)' } }}
+          />
+        </Grid>
+        <Grid item xs={12} sm={6} md={3}>
+          <StatCard 
+            title="Upcoming Quizzes" 
+            value={quizCount} 
+            icon={QuizIcon} 
+            color="info"
+            onClick={() => handleNavigate('/student/quizzes')}
+            sx={{ '&:hover': { transform: 'translateY(-8px)' } }}
+          />
+        </Grid>
+      </Grid>
+
+      <Grid container spacing={3}>
+        {/* Left Column */}
+        <Grid item xs={12} lg={8}>
+          {/* My Courses */}
+          <StyledCard sx={{ mb: 3 }}>
+            <CardHeader
+              title="My Courses"
+              titleTypographyProps={{ variant: 'h6', fontWeight: 600 }}
+              action={
+                <Button 
+                  size="small" 
+                  color="primary" 
+                  endIcon={<ArrowForwardIcon />}
+                  onClick={() => handleNavigate('/student/courses')}
+                >
+                  View All
+                </Button>
+              }
+            />
+            <CardContent>
+              {courses.length > 0 ? (
+                <Grid container spacing={2}>
+                  {courses.slice(0, 3).map((course) => (
+                    <Grid item xs={12} sm={6} md={4} key={course._id}>
+                      <Zoom in={true} style={{ transitionDelay: '100ms' }}>
+                        <Card 
+                          sx={{ 
+                            height: '100%',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            cursor: 'pointer',
+                            '&:hover': {
+                              boxShadow: theme.shadows[8],
+                            },
+                            transition: 'all 0.3s',
+                          }}
+                          onClick={() => handleNavigate(`/student/courses/${course._id}`)}
+                        >
+                          <Box 
+                            sx={{ 
+                              height: 120,
+                              background: `linear-gradient(45deg, ${theme.palette.primary.main}, ${theme.palette.secondary.main})`,
+                              position: 'relative',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            <Box
+                              sx={{
+                                position: 'absolute',
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                background: 'rgba(0,0,0,0.2)',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: 'white',
+                              }}
+                            >
+                              <SchoolIcon fontSize="large" />
+                            </Box>
+                          </Box>
+                          <CardContent sx={{ flexGrow: 1 }}>
+                            <Typography variant="subtitle1" fontWeight={600} gutterBottom noWrap>
+                              {course.title}
+                            </Typography>
+                            <Typography variant="body2" color="textSecondary" gutterBottom>
+                              {course.instructor}
+                            </Typography>
+                            <Box sx={{ mt: 2 }}>
+                              <Box display="flex" justifyContent="space-between" mb={1}>
+                                <Typography variant="caption" color="textSecondary">
+                                  Progress
+                                </Typography>
+                                <Typography variant="caption" fontWeight={600}>
+                                  {getCourseProgress(course._id)}%
+                                </Typography>
+                              </Box>
+                              <LinearProgress 
+                                variant="determinate" 
+                                value={getCourseProgress(course._id)} 
+                                color="primary"
+                                sx={{ height: 6, borderRadius: 3 }}
                               />
-                              <path
-                                d="M18 2.0845
-                                  a 15.9155 15.9155 0 0 1 0 31.831
-                                  a 15.9155 15.9155 0 0 1 0 -31.831"
-                                fill="none"
-                                stroke={item.color}
-                                strokeWidth="3"
-                                strokeDasharray={`${item.progress}, 100`}
-                                strokeLinecap="round"
-                                transform="rotate(-90 18 18)"
-                              />
-                            </svg>
-                            <div className="absolute inset-0 flex items-center justify-center">
-                              <span className="text-xs font-bold text-gray-500">{item.progress}%</span>
-                            </div>
-                          </div>
-                          <span className="text-lg font-bold text-gray-900">{item.completed}</span>
-                          <span className="text-sm font-medium text-gray-600">{item.title}</span>
-                          <span className="text-xs text-gray-400">of {item.total} completed</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                
-                {/* My Courses */}
-                <div className="bg-white rounded-2xl shadow-sm p-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4">
-                    <h2 className="text-lg font-bold text-gray-900">My Courses</h2>
-                    <div className="mt-2 sm:mt-0">
-                      <button className="px-3 py-1 text-sm font-medium text-blue-600 border-b-2 border-blue-600">Active</button>
-                      <button className="px-3 py-1 text-sm font-medium text-gray-500 hover:text-gray-700">Completed</button>
-                    </div>
-                  </div>
-                  
-                  <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-gray-200">
-                      <thead>
-                        <tr>
-                          <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Course Name</th>
-                          <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Completed</th>
-                          <th scope="col" className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="bg-white divide-y divide-gray-200">
-                        {courses.map((course, index) => (
-                          <tr key={index} className="hover:bg-gray-50">
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <div className="text-sm font-medium text-gray-900">{course.name}</div>
-                            </td>
-                            <td className="px-4 py-3">
-                              <div className="w-full bg-gray-200 rounded-full h-1.5">
-                                <div 
-                                  className="bg-blue-600 h-1.5 rounded-full" 
-                                  style={{ width: `${course.progress}%` }}
-                                ></div>
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap text-right text-sm text-gray-500">
-                              {course.stats}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-              
-              {/* Right Column - 1/3 width on large screens */}
-              <div className="space-y-6">
-                {/* Calendar */}
-                <div className="bg-white rounded-2xl shadow-sm p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <h2 className="text-lg font-bold text-gray-900">Status</h2>
-                    <div className="flex items-center">
-                      <button className="p-1 text-gray-400 hover:text-gray-600">
-                        <FiChevronLeft className="h-5 w-5" />
-                      </button>
-                      <span className="mx-2 text-sm font-semibold text-gray-700">September</span>
-                      <button className="p-1 text-gray-400 hover:text-gray-600">
-                        <FiChevronRight className="h-5 w-5" />
-                      </button>
-                    </div>
-                  </div>
-                  
-                  <div className="grid grid-cols-7 gap-1 text-center text-xs text-gray-500 font-medium mb-2">
-                    {calendarDays.map((day, i) => (
-                      <div key={i} className="py-1">{day}</div>
-                    ))}
-                  </div>
-                  
-                  <div className="grid grid-cols-7 gap-1">
-                    {calendarDays.map((day, i) => (
-                      <div 
-                        key={i} 
-                        className={`h-8 w-8 flex items-center justify-center mx-auto rounded-full text-sm font-medium
-                          ${activeDays.includes(day) ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100'}
-                          ${day > 30 ? 'text-gray-300' : ''}`}
-                      >
-                        {day > 30 ? '' : day}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                
-                {/* Upcoming */}
-                <div className="bg-white rounded-2xl shadow-sm p-6">
-                  <h2 className="text-lg font-bold text-gray-900 mb-4">Upcoming</h2>
-                  <div className="space-y-4">
-                    {upcomingEvents.map((event, index) => (
-                      <div key={index} className="flex items-start">
-                        <div className="bg-gray-50 rounded-lg p-2 text-center mr-3 min-w-[45px]">
-                          <div className="text-xs font-bold text-red-500">{event.date.split(' ')[0]}</div>
-                          <div className="text-sm font-bold">{event.date.split(' ')[1]}</div>
-                        </div>
-                        <div>
-                          <h4 className="text-sm font-medium text-gray-900">{event.title}</h4>
-                          <p className="text-xs text-gray-500">{event.type}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </main>
-      </div>
-    </div>
+                            </Box>
+                          </CardContent>
+                        </Card>
+                      </Zoom>
+                    </Grid>
+                  ))}
+                </Grid>
+              ) : (
+                <Box textAlign="center" py={4}>
+                  <Typography variant="body1" color="textSecondary">
+                    You are not enrolled in any courses yet.
+                  </Typography>
+                  <Button 
+                    variant="outlined" 
+                    color="primary" 
+                    sx={{ mt: 2 }}
+                    onClick={() => handleNavigate('/courses')}
+                  >
+                    Browse Courses
+                  </Button>
+                </Box>
+              )}
+            </CardContent>
+          </StyledCard>
+
+          {/* Recent Activities */}
+          <StyledCard>
+            <CardHeader
+              title="Recent Activities"
+              titleTypographyProps={{ variant: 'h6', fontWeight: 600 }}
+              action={
+                <Button 
+                  size="small" 
+                  color="primary" 
+                  endIcon={<ArrowForwardIcon />}
+                  onClick={() => handleNavigate('/student/activities')}
+                >
+                  View All
+                </Button>
+              }
+            />
+            <CardContent>
+              {recentActivities.length > 0 ? (
+                <List disablePadding>
+                  {recentActivities.map((activity, index) => (
+                    <React.Fragment key={activity._id}>
+                      <ActivityItem
+                        type={activity.type}
+                        title={activity.title}
+                        description={activity.description}
+                        date={activity.createdAt}
+                        course={activity.course?.title || 'General'}
+                        isNew={index < 2} // Mark first 2 activities as new
+                      />
+                      {index < recentActivities.length - 1 && <Divider variant="inset" component="li" />}
+                    </React.Fragment>
+                  ))}
+                </List>
+              ) : (
+                <Box textAlign="center" py={4}>
+                  <EventAvailableIcon color="action" fontSize="large" />
+                  <Typography variant="body1" color="textSecondary" sx={{ mt: 1 }}>
+                    No recent activities to show.
+                  </Typography>
+                </Box>
+              )}
+            </CardContent>
+          </StyledCard>
+        </Grid>
+
+        {/* Right Column */}
+        <Grid item xs={12} lg={4}>
+          {/* Upcoming Deadlines */}
+          <StyledCard sx={{ mb: 3 }}>
+            <CardHeader
+              title="Upcoming Deadlines"
+              titleTypographyProps={{ variant: 'h6', fontWeight: 600 }}
+              action={
+                <Button 
+                  size="small" 
+                  color="primary" 
+                  endIcon={<ArrowForwardIcon />}
+                  onClick={() => handleNavigate('/student/calendar')}
+                >
+                  View Calendar
+                </Button>
+              }
+            />
+            <CardContent>
+              {upcomingDeadlines.length > 0 ? (
+                <List disablePadding>
+                  {upcomingDeadlines.slice(0, 5).map((deadline, index) => (
+                    <React.Fragment key={`${deadline.type}-${deadline.id}`}>
+                      <DeadlineItem
+                        title={deadline.title}
+                        type={deadline.type}
+                        dueDate={deadline.dueDate}
+                        course={deadline.course}
+                      />
+                      {index < Math.min(upcomingDeadlines.length - 1, 4) && (
+                        <Divider variant="inset" component="li" sx={{ my: 1 }} />
+                      )}
+                    </React.Fragment>
+                  ))}
+                </List>
+              ) : (
+                <Box textAlign="center" py={4}>
+                  <CalendarIcon color="action" fontSize="large" />
+                  <Typography variant="body1" color="textSecondary" sx={{ mt: 1 }}>
+                    No upcoming deadlines.
+                  </Typography>
+                </Box>
+              )}
+            </CardContent>
+          </StyledCard>
+
+          {/* Quick Actions */}
+          <StyledCard>
+            <CardHeader
+              title="Quick Actions"
+              titleTypographyProps={{ variant: 'h6', fontWeight: 600 }}
+            />
+            <CardContent>
+              <Grid container spacing={2}>
+                <Grid item xs={6}>
+                  <Button
+                    variant="outlined"
+                    fullWidth
+                    startIcon={<AssignmentIcon />}
+                    onClick={() => handleNavigate('/student/assignments/new')}
+                    sx={{ py: 1.5, textTransform: 'none' }}
+                  >
+                    Submit Assignment
+                  </Button>
+                </Grid>
+                <Grid item xs={6}>
+                  <Button
+                    variant="outlined"
+                    fullWidth
+                    startIcon={<QuizIcon />}
+                    onClick={() => handleNavigate('/student/quizzes/available')}
+                    sx={{ py: 1.5, textTransform: 'none' }}
+                  >
+                    Take Quiz
+                  </Button>
+                </Grid>
+                <Grid item xs={6}>
+                  <Button
+                    variant="outlined"
+                    fullWidth
+                    startIcon={<GradeIcon />}
+                    onClick={() => handleNavigate('/student/grades')}
+                    sx={{ py: 1.5, textTransform: 'none' }}
+                  >
+                    View Grades
+                  </Button>
+                </Grid>
+                <Grid item xs={6}>
+                  <Button
+                    variant="outlined"
+                    fullWidth
+                    startIcon={<BookIcon />}
+                    onClick={() => handleNavigate('/student/courses')}
+                    sx={{ py: 1.5, textTransform: 'none' }}
+                  >
+                    My Courses
+                  </Button>
+                </Grid>
+              </Grid>
+            </CardContent>
+          </StyledCard>
+        </Grid>
+      </Grid>
+    </Box>
   );
 };
 

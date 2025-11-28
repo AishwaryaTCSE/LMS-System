@@ -12,37 +12,98 @@ const analyticsController = {
             const Enrollment = require('../models/enrollment.model');
             const User = require('../models/user.model');
             
-            const instructorId = req.user.id;
+            const instructorId = req.user._id;
+            console.log('Fetching analytics for instructor:', instructorId);
             
-            // Get instructor's courses
-            const courses = await Course.find({ instructor: instructorId });
+            // Get instructor's courses - handle both ObjectId and string IDs
+            const courses = await Course.find({
+                $or: [
+                    { instructor: instructorId },
+                    { instructor: instructorId.toString() }
+                ]
+            });
+            
+            console.log(`Found ${courses.length} courses for instructor`);
+            
             const courseIds = courses.map(course => course._id);
             
-            // Get total students enrolled in instructor's courses
-            const enrollments = await Enrollment.find({ course: { $in: courseIds } });
-            const studentCount = new Set(enrollments.map(e => e.student)).size;
+            // Get all enrollments for instructor's courses
+            const enrollments = await Enrollment.find({ 
+                course: { $in: courseIds },
+                status: { $in: ['enrolled', 'completed'] }
+            });
             
-            // Calculate total revenue (assuming there's a price field in the course model)
-            const totalRevenue = courses.reduce((sum, course) => sum + (course.price || 0), 0);
+            // Get unique student count
+            const studentCount = new Set(enrollments.map(e => e.student.toString())).size;
             
-            // Get recent activities
+            // Calculate total revenue from completed enrollments
+            const completedEnrollments = enrollments.filter(e => e.status === 'completed');
+            const totalRevenue = completedEnrollments.reduce((sum, enrollment) => {
+                return sum + (enrollment.amountPaid || 0);
+            }, 0);
+            
+            // Get recent activities (last 5)
             const recentActivities = await Analytics.find({
-                'metadata.instructorId': instructorId
+                $or: [
+                    { 'metadata.instructorId': instructorId },
+                    { 'metadata.courseId': { $in: courseIds } }
+                ]
             })
             .sort({ createdAt: -1 })
-            .limit(5);
+            .limit(5)
+            .lean();
             
-            success(res, {
-                totalCourses: courses.length,
-                totalStudents: studentCount,
-                totalRevenue,
-                recentActivities,
-                courses: courses.map(course => ({
+            // Get student count per course
+            const courseStats = await Promise.all(courses.map(async (course) => {
+                const courseEnrollments = enrollments.filter(e => 
+                    e.course.toString() === course._id.toString()
+                );
+                
+                const completed = courseEnrollments.filter(e => e.status === 'completed').length;
+                const inProgress = courseEnrollments.length - completed;
+                
+                // Calculate average progress for the course
+                const totalProgress = courseEnrollments.reduce((sum, e) => sum + (e.progress || 0), 0);
+                const avgProgress = courseEnrollments.length > 0 
+                    ? Math.round(totalProgress / courseEnrollments.length) 
+                    : 0;
+                
+                return {
                     id: course._id,
                     title: course.title,
-                    students: enrollments.filter(e => e.course.toString() === course._id.toString()).length,
+                    totalStudents: courseEnrollments.length,
+                    completedStudents: completed,
+                    inProgressStudents: inProgress,
+                    avgProgress,
+                    revenue: courseEnrollments.reduce((sum, e) => sum + (e.amountPaid || 0), 0),
                     status: course.status
-                }))
+                };
+            }));
+            
+            // Calculate overall stats
+            const totalCourses = courses.length;
+            const activeCourses = courses.filter(c => c.status === 'published').length;
+            const completionRate = totalCourses > 0 
+                ? Math.round((courseStats.filter(c => c.avgProgress >= 90).length / totalCourses) * 100) 
+                : 0;
+            
+            success(res, {
+                stats: {
+                    totalCourses,
+                    activeCourses,
+                    totalStudents: studentCount,
+                    completionRate,
+                    totalRevenue,
+                    avgRating: 0, // Will be updated if you have a rating system
+                    lastUpdated: new Date()
+                },
+                recentActivities,
+                courses: courseStats,
+                chartData: {
+                    labels: courseStats.map(c => c.title),
+                    students: courseStats.map(c => c.totalStudents),
+                    revenue: courseStats.map(c => c.revenue)
+                }
             });
         } catch (err) {
             console.error('Get instructor analytics error:', err);

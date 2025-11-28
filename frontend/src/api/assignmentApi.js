@@ -99,3 +99,21 @@ export const bulkUpdateAssignments = async (updates) => {
     throw error;
   }
 };
+
+/**
+ * Get assignments for a specific course
+ * @param {string} courseId - Course ID
+ * @returns {Promise<Object>} Object containing assignments and course data
+ */
+export const getCourseAssignments = async (courseId) => {
+  try {
+    const response = await axiosInstance.get(`/courses/${courseId}/assignments`);
+    return {
+      assignments: response.data.data || [],
+      course: response.data.course || null
+    };
+  } catch (error) {
+    console.error(`Error fetching assignments for course ${courseId}:`, error);
+    throw error;
+  }
+};

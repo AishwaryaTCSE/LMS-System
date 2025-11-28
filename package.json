@@ -38,6 +38,7 @@
     "multer-storage-cloudinary": "^4.0.0",
     "node-cron": "^4.2.1",
     "openai": "^6.8.1",
+    "prop-types": "^15.8.1",
     "rate-limit-redis": "^4.2.3",
     "react": "^18.2.0",
     "react-chartjs-2": "^5.3.1",

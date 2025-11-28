@@ -1,9 +1,12 @@
 import axios from './axiosInstance';
 
+// ======================
 // Student Dashboard API
+// ======================
+
 export const getStudentDashboard = async () => {
   try {
-    const response = await axios.get('/student/dashboard');
+    const response = await axios.get('/api/v1/student/dashboard');
     return response.data?.data || response.data || response;
   } catch (error) {
     console.error('Error fetching student dashboard:', error);
@@ -11,7 +14,76 @@ export const getStudentDashboard = async () => {
   }
 };
 
+// Get student courses
+export const getStudentCourses = async () => {
+  try {
+    const response = await axios.get('/api/v1/student/courses');
+    return response.data?.data || [];
+  } catch (error) {
+    console.error('Error fetching student courses:', error);
+    throw error;
+  }
+};
+
+// Get pending assignments
+export const getPendingAssignments = async () => {
+  try {
+    const response = await axios.get('/api/v1/student/assignments/pending');
+    return response.data?.data || [];
+  } catch (error) {
+    console.error('Error fetching pending assignments:', error);
+    throw error;
+  }
+};
+
+// Get upcoming quizzes
+export const getUpcomingQuizzes = async () => {
+  try {
+    const response = await axios.get('/api/v1/student/quizzes/upcoming');
+    return response.data?.data || [];
+  } catch (error) {
+    console.error('Error fetching upcoming quizzes:', error);
+    throw error;
+  }
+};
+
+// Get average grade
+export const getAverageGrade = async () => {
+  try {
+    const response = await axios.get('/api/v1/student/grades/average');
+    return response.data?.data || { averageGrade: 'N/A', numericGrade: 0 };
+  } catch (error) {
+    console.error('Error fetching average grade:', error);
+    throw error;
+  }
+};
+
+// Get recent activities
+export const getRecentActivities = async (limit = 10) => {
+  try {
+    const response = await axios.get(`/api/v1/student/activities?limit=${limit}`);
+    return response.data?.data || [];
+  } catch (error) {
+    console.error('Error fetching recent activities:', error);
+    throw error;
+  }
+};
+
+// Get upcoming deadlines
+export const getUpcomingDeadlines = async () => {
+  try {
+    const response = await axios.get('/api/v1/student/deadlines');
+    return response.data?.data || [];
+  } catch (error) {
+    console.error('Error fetching upcoming deadlines:', error);
+    throw error;
+  }
+};
+
+// ======================
 // Admin Dashboard API
+// ======================
+
 export const getAdminDashboard = async (query = '') => {
   try {
     const response = await axios.get(`/admin/dashboard${query}`);

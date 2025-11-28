@@ -17,6 +17,7 @@ export default defineConfig({
     port: 3000,  // Changed to 3000 to match common React dev server port
     strictPort: true,
     open: true,
+    historyApiFallback: true,
     proxy: {
       '/api': {
         target: 'http://localhost:5000',  // Your backend server

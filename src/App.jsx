@@ -1,6 +1,5 @@
 // App.jsx
 import React, { Suspense } from 'react';
-import { BrowserRouter } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
@@ -22,30 +21,26 @@ const LoadingFallback = () => (
 
 function App() {
   return (
-    <React.StrictMode>
-      <ThemeProvider>
-        <AuthProvider>
-          <NotificationProvider>
-            <BrowserRouter>
-              <Suspense fallback={<LoadingFallback />}>
-                <AppRouter />
-              </Suspense>
-              <ToastContainer
-                position="top-right"
-                autoClose={3000}
-                hideProgressBar={false}
-                newestOnTop={false}
-                closeOnClick
-                rtl={false}
-                pauseOnFocusLoss
-                draggable
-                pauseOnHover
-              />
-            </BrowserRouter>
-          </NotificationProvider>
-        </AuthProvider>
-      </ThemeProvider>
-    </React.StrictMode>
+    <ThemeProvider>
+      <AuthProvider>
+        <NotificationProvider>
+          <Suspense fallback={<LoadingFallback />}>
+            <AppRouter />
+          </Suspense>
+          <ToastContainer
+            position="top-right"
+            autoClose={3000}
+            hideProgressBar={false}
+            newestOnTop={false}
+            closeOnClick
+            rtl={false}
+            pauseOnFocusLoss
+            draggable
+            pauseOnHover
+          />
+        </NotificationProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

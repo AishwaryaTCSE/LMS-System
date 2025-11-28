@@ -36,16 +36,22 @@ instance.interceptors.request.use(
     
     // Skip token check for public endpoints
     if (publicEndpoints.some(endpoint => config.url.endsWith(endpoint))) {
+      console.log('[Axios] Public endpoint - skipping auth');
       return config;
     }
 
     const token = localStorage.getItem('token');
+    console.log('[Axios] Token from localStorage:', token ? 'Token exists' : 'No token found');
+    
     // If there is no token, do not reject the request — allow unauthenticated
     // requests to proceed for endpoints that are public (or to let the server
-    // decide). Only attach Authorization heade                                                                                                                                                                                                                                                   r when a token exists.
+    // decide). Only attach Authorization header when a token exists.
     if (token) {
       const authToken = token.startsWith('Bearer ') ? token : `Bearer ${token}`;
       config.headers['Authorization'] = authToken;
+      console.log('[Axios] Added Authorization header to request');
+    } else {
+      console.warn('[Axios] No auth token available for protected endpoint:', config.url);
     }
 
     return config;
@@ -60,10 +66,26 @@ instance.interceptors.request.use(
 instance.interceptors.response.use(
   (response) => response,
   (error) => {
-    // Handle 401 (unauthorized) globally
-    if (error.response && error.response.status === 401) {
-      localStorage.removeItem('token');
-      window.location.href = '/login';
+    if (error.response) {
+      // Handle 401 (unauthorized) and 403 (forbidden) globally
+      if (error.response.status === 401 || error.response.status === 403) {
+        // Only redirect if we're not already on the login page
+        if (!window.location.pathname.includes('/login')) {
+          localStorage.removeItem('token');
+          window.location.href = '/login';
+        }
+      }
+      console.error('API Error:', {
+        status: error.response.status,
+        statusText: error.response.statusText,
+        url: error.config?.url,
+        method: error.config?.method,
+        data: error.response.data
+      });
+    } else if (error.request) {
+      console.error('No response received:', error.request);
+    } else {
+      console.error('Error:', error.message);
     }
     return Promise.reject(error);
   }

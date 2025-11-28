@@ -16,17 +16,33 @@ const Navbar = ({ role = 'admin' }) => {
     navigate('/login');
   };
 
+  // Function to get the assignments path based on user role and courses
+  const getAssignmentsPath = () => {
+    if (user?.courses?.length > 0) {
+      // If user has courses, link to the first course's assignments
+      return `/courses/${user.courses[0]._id}/assignments`;
+    } else if (user?.enrolledCourses?.length > 0) {
+      // Fallback for enrolledCourses if courses is not available
+      return `/courses/${user.enrolledCourses[0]}/assignments`;
+    } else {
+      // If no courses, link to the courses page
+      return role === 'admin' ? '/admin/courses' : 
+             role === 'instructor' ? '/instructor/courses' : 
+             '/student/courses';
+    }
+  };
+
   const navItems = {
     admin: [
       { name: 'Dashboard', path: '/admin/dashboard', icon: FiHome },
       { name: 'Users', path: '/admin/users', icon: FiUsers },
-      { name: 'Courses', path: '/admin/courses', icon: FiBook },
+      { name: 'My Courses', path: '/admin/courses', icon: FiBook },
       { name: 'Reports', path: '/admin/reports', icon: FiFileText },
       { name: 'Analytics', path: '/admin/analytics', icon: FiBarChart2 },
     ],
     instructor: [
       { name: 'Dashboard', path: '/instructor/dashboard', icon: FiHome },
-      { name: 'Courses', path: '/instructor/courses', icon: FiBook },
+      { name: 'My Courses', path: '/instructor/courses', icon: FiBook },
       { name: 'Students', path: '/instructor/students', icon: FiUsers },
       { name: 'Messages', path: '/instructor/messages', icon: FiMessageSquare },
       { name: 'Analytics', path: '/instructor/analytics', icon: FiBarChart2 },
@@ -34,6 +50,7 @@ const Navbar = ({ role = 'admin' }) => {
     student: [
       { name: 'Dashboard', path: '/student/dashboard', icon: FiHome },
       { name: 'Courses', path: '/student/courses', icon: FiBook },
+      { name: 'My Assignments', path: '/student/assignments', icon: FiFileText },
       { name: 'Messages', path: '/student/messages', icon: FiMessageSquare },
       { name: 'Profile', path: '/student/profile', icon: FiUser },
     ]
@@ -54,10 +71,15 @@ const Navbar = ({ role = 'admin' }) => {
             <div className="hidden sm:ml-6 sm:flex sm:space-x-8">
               {items.map((item) => {
                 const Icon = item.icon;
+                // If the item requires a course context, we'll update the path to include the course ID if available
+                const path = item.requiresCourse && user?.enrolledCourses?.[0] 
+                  ? `${item.path}/${user.enrolledCourses[0]}/assignments`
+                  : item.path;
+                
                 return (
                   <Link
                     key={item.path}
-                    to={item.path}
+                    to={path}
                     className="inline-flex items-center px-1 pt-1 border-b-2 border-transparent text-sm font-medium text-gray-500 hover:text-gray-700 hover:border-gray-300"
                   >
                     <Icon className="mr-2 h-4 w-4" />
